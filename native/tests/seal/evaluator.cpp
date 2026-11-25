@@ -1756,6 +1756,71 @@ namespace sealtest
         ASSERT_TRUE(encrypted1.parms_id() == context.first_parms_id());
     }
 
+    TEST(EvaluatorTest, BGVEncryptAddSubCorrectionFactorDecrypt)
+    {
+        EncryptionParameters parms(scheme_type::bgv);
+        Modulus plain_modulus(268435399);
+        parms.set_poly_modulus_degree(1024);
+        parms.set_plain_modulus(plain_modulus);
+        parms.set_coeff_modulus(CoeffModulus::Create(1024, { 60 }));
+
+        SEALContext context(parms, false, sec_level_type::none);
+        KeyGenerator keygen(context);
+        PublicKey pk;
+        keygen.create_public_key(pk);
+
+        Encryptor encryptor(context, pk);
+        Evaluator evaluator(context);
+        Decryptor decryptor(context, keygen.secret_key());
+
+        // Correction factors 1 and t - 1 are balanced by the scalars -1 and 1 (mod t).
+        Ciphertext encrypted1;
+        Ciphertext encrypted2;
+        encryptor.encrypt(Plaintext("5x^1 + 7"), encrypted1);
+        encryptor.encrypt(Plaintext("3x^1 + 2"), encrypted2);
+        encrypted2.correction_factor() = plain_modulus.value() - 1;
+
+        Ciphertext encrypted;
+        Plaintext plain;
+        evaluator.add(encrypted1, encrypted2, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "2x^1 + 5");
+
+        evaluator.add(encrypted2, encrypted1, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "2x^1 + 5");
+
+        evaluator.add_many({ encrypted1, encrypted2 }, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "2x^1 + 5");
+
+        evaluator.sub(encrypted1, encrypted2, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "8x^1 + 9");
+
+        evaluator.sub(encrypted2, encrypted1, encrypted);
+        evaluator.negate_inplace(encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "8x^1 + 9");
+
+        // Correction factors 1 and (t - 1) / 2 are balanced by the scalars 1 and -2 (mod t).
+        encryptor.encrypt(Plaintext("7x^1 + 9"), encrypted1);
+        encryptor.encrypt(Plaintext("3x^1 + 2"), encrypted2);
+        encrypted2.correction_factor() = (plain_modulus.value() - 1) / 2;
+
+        evaluator.add(encrypted1, encrypted2, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "1x^1 + 5");
+
+        evaluator.add(encrypted2, encrypted1, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "1x^1 + 5");
+
+        evaluator.sub(encrypted1, encrypted2, encrypted);
+        decryptor.decrypt(encrypted, plain);
+        ASSERT_EQ(plain.to_string(), "Dx^1 + D");
+    }
+
     TEST(EvaluatorTest, BGVEncryptAddPlainDecrypt)
     {
         {
@@ -7979,6 +8044,58 @@ namespace sealtest
             Ciphertext copy = encrypted;
             ASSERT_THROW(evaluator.mod_switch_to_next_inplace(encrypted), invalid_argument);
             ASSERT_TRUE(same_ciphertext(copy, encrypted));
+        }
+    }
+
+    TEST(EvaluatorTest, BGVAddSubInPlaceFailedAllocation)
+    {
+        EncryptionParameters parms(scheme_type::bgv);
+        Modulus plain_modulus(65);
+        parms.set_poly_modulus_degree(64);
+        parms.set_plain_modulus(plain_modulus);
+        parms.set_coeff_modulus(CoeffModulus::Create(64, { 40 }));
+
+        SEALContext context(parms, false, sec_level_type::none);
+        KeyGenerator keygen(context);
+        PublicKey pk;
+        keygen.create_public_key(pk);
+
+        Encryptor encryptor(context, pk);
+        Evaluator evaluator(context);
+
+        Ciphertext encrypted1;
+        Ciphertext encrypted2;
+        encryptor.encrypt(Plaintext("5x^1 + 7"), encrypted1);
+        encryptor.encrypt(Plaintext("3x^1 + 2"), encrypted2);
+        encrypted2.correction_factor() = plain_modulus.value() - 1;
+
+        // An allocation failure while balancing the correction factors changes nothing
+        for (bool add : { true, false })
+        {
+            size_t failures = 0;
+            for (size_t fail_after = 0;; fail_after++)
+            {
+                Ciphertext attempt = encrypted1;
+                try
+                {
+                    MMProfGuard guard(make_unique<MMProfFixed>(MemoryPoolHandle(make_shared<FailingPool>(fail_after))));
+                    if (add)
+                    {
+                        evaluator.add_inplace(attempt, encrypted2);
+                    }
+                    else
+                    {
+                        evaluator.sub_inplace(attempt, encrypted2);
+                    }
+                    break;
+                }
+                catch (const bad_alloc &)
+                {
+                    failures++;
+                    ASSERT_TRUE(same_ciphertext(encrypted1, attempt));
+                }
+            }
+            ASSERT_GT(failures, size_t(0));
         }
     }
 

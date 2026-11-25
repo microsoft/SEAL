@@ -11,6 +11,7 @@
 #include "seal/valcheck.h"
 #include "seal/util/common.h"
 #include "seal/util/defines.h"
+#include "seal/util/numth.h"
 #include "seal/util/polycore.h"
 #include <cmath>
 
@@ -125,11 +126,14 @@ namespace seal
             return false;
         }
 
-        // Check that correction factor is 1 in BFV and CKKS or within the right bound in BGV
+        // Check that correction factor is 1 in BFV and CKKS, or in BGV within the right bound and invertible modulo
+        // plain_modulus
         uint64_t correction_factor = in.correction_factor();
-        uint64_t plain_modulus = context.first_context_data()->parms().plain_modulus().value();
+        const Modulus &plain_modulus = context.first_context_data()->parms().plain_modulus();
         if ((correction_factor != 1 && (scheme == scheme_type::bfv || scheme == scheme_type::ckks)) ||
-            ((correction_factor == 0 || correction_factor >= plain_modulus) && scheme == scheme_type::bgv))
+            (scheme == scheme_type::bgv &&
+             (correction_factor == 0 || correction_factor >= plain_modulus.value() ||
+              (!plain_modulus.is_prime() && !are_coprime(correction_factor, plain_modulus.value())))))
         {
             return false;
         }

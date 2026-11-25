@@ -1,5 +1,11 @@
 # List of Changes
 
+## Version 4.7.3
+
+- Fixed `Evaluator::add`, `Evaluator::add_inplace`, `Evaluator::sub`, `Evaluator::sub_inplace`, and `Evaluator::add_many` for BGV ciphertexts with different correction factors to multiply an operand by `-k` instead of `t - k`, where `t` is the plaintext modulus. This cost up to `log2(t)` bits of noise budget and could make the result decrypt incorrectly ([issue #768](https://github.com/microsoft/SEAL/issues/768)).
+- Fixed `Evaluator::add_inplace` and `Evaluator::sub_inplace` for BGV ciphertexts with different correction factors, which could leave `encrypted1` decrypting incorrectly when they threw `std::bad_alloc`.
+- `is_valid_for` and `is_metadata_valid_for` now reject BGV ciphertexts whose correction factor is not invertible modulo the plaintext modulus, which is possible only with a composite plaintext modulus and never produced by Microsoft SEAL. Loading such a ciphertext now fails, and `Decryptor` and `Evaluator` functions throw `std::invalid_argument` for it.
+
 ## Version 4.7.2
 
 - Worked around a GCC 15 bug that made `CKKSEncoder::decode` return incorrect results on x86-64 when FMA instructions are enabled, for example with `-march=native` or `-march=x86-64-v3`.

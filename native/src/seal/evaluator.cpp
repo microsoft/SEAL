@@ -53,6 +53,7 @@ namespace seal
         (1) e1 * factor1 = e2 * factor2 = f mod p;
         (2) gcd(e1, p) = 1 and gcd(e2, p) = 1;
         (3) abs(e1_bal) + abs(e2_bal) is minimal, where e1_bal and e2_bal represent e1 and e2 in (-p/2, p/2].
+        The returned e1 and e2 are in [0, p); apply them with multiply_poly_scalar_balanced.
         */
         SEAL_NODISCARD inline auto balance_correction_factors(
             uint64_t factor1, uint64_t factor2, const Modulus &plain_modulus) -> tuple<uint64_t, uint64_t, uint64_t>
@@ -116,6 +117,24 @@ namespace seal
                 }
             }
             return make_tuple(multiply_uint_mod(e1, factor1, plain_modulus), e1, e2);
+        }
+
+        // Multiplies poly_array by e_bal, the representative of e in (-p/2, p/2], so that the noise grows by a factor
+        // of abs(e_bal) rather than e.
+        inline void multiply_poly_scalar_balanced(
+            ConstPolyIter poly_array, size_t size, uint64_t e, const Modulus &plain_modulus,
+            ConstModulusIter coeff_modulus, PolyIter result)
+        {
+            uint64_t t = plain_modulus.value();
+            if (e > t / 2)
+            {
+                multiply_poly_scalar_coeffmod(poly_array, size, t - e, coeff_modulus, result);
+                negate_poly_coeffmod(result, size, coeff_modulus, result);
+            }
+            else
+            {
+                multiply_poly_scalar_coeffmod(poly_array, size, e, coeff_modulus, result);
+            }
         }
 
         // Throws if encrypted is not in the NTT form required by scheme
@@ -284,14 +303,15 @@ namespace seal
             // Balance correction factors and multiply by scalars before addition in BGV
             auto factors = balance_correction_factors(
                 encrypted1.correction_factor(), encrypted2.correction_factor(), plain_modulus);
-            multiply_poly_scalar_coeffmod(
-                ConstPolyIter(encrypted1.data(), coeff_count, coeff_modulus_size), encrypted1.size(), get<1>(factors),
-                coeff_modulus, PolyIter(encrypted1.data(), coeff_count, coeff_modulus_size));
 
+            // Copy encrypted2 first, so that failing to allocate the copy leaves encrypted1 unchanged
             Ciphertext encrypted2_copy = encrypted2;
-            multiply_poly_scalar_coeffmod(
+            multiply_poly_scalar_balanced(
+                ConstPolyIter(encrypted1.data(), coeff_count, coeff_modulus_size), encrypted1.size(), get<1>(factors),
+                plain_modulus, coeff_modulus, PolyIter(encrypted1.data(), coeff_count, coeff_modulus_size));
+            multiply_poly_scalar_balanced(
                 ConstPolyIter(encrypted2.data(), coeff_count, coeff_modulus_size), encrypted2.size(), get<2>(factors),
-                coeff_modulus, PolyIter(encrypted2_copy.data(), coeff_count, coeff_modulus_size));
+                plain_modulus, coeff_modulus, PolyIter(encrypted2_copy.data(), coeff_count, coeff_modulus_size));
 
             // Set new correction factor
             encrypted1.correction_factor() = get<0>(factors);
@@ -405,14 +425,14 @@ namespace seal
             auto factors = balance_correction_factors(
                 encrypted1.correction_factor(), encrypted2.correction_factor(), plain_modulus);
 
-            multiply_poly_scalar_coeffmod(
-                ConstPolyIter(encrypted1.data(), coeff_count, coeff_modulus_size), encrypted1.size(), get<1>(factors),
-                coeff_modulus, PolyIter(encrypted1.data(), coeff_count, coeff_modulus_size));
-
+            // Copy encrypted2 first, so that failing to allocate the copy leaves encrypted1 unchanged
             Ciphertext encrypted2_copy = encrypted2;
-            multiply_poly_scalar_coeffmod(
+            multiply_poly_scalar_balanced(
+                ConstPolyIter(encrypted1.data(), coeff_count, coeff_modulus_size), encrypted1.size(), get<1>(factors),
+                plain_modulus, coeff_modulus, PolyIter(encrypted1.data(), coeff_count, coeff_modulus_size));
+            multiply_poly_scalar_balanced(
                 ConstPolyIter(encrypted2.data(), coeff_count, coeff_modulus_size), encrypted2.size(), get<2>(factors),
-                coeff_modulus, PolyIter(encrypted2_copy.data(), coeff_count, coeff_modulus_size));
+                plain_modulus, coeff_modulus, PolyIter(encrypted2_copy.data(), coeff_count, coeff_modulus_size));
 
             // Set new correction factor
             encrypted1.correction_factor() = get<0>(factors);

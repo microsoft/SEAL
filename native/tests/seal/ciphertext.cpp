@@ -3,11 +3,13 @@
 
 #include "seal/ciphertext.h"
 #include "seal/context.h"
+#include "seal/decryptor.h"
 #include "seal/encryptor.h"
 #include "seal/evaluator.h"
 #include "seal/keygenerator.h"
 #include "seal/memorymanager.h"
 #include "seal/modulus.h"
+#include "seal/valcheck.h"
 #include <algorithm>
 #include <functional>
 #include <sstream>
@@ -460,6 +462,45 @@ namespace sealtest
 
         Ciphertext loaded;
         ASSERT_THROW(loaded.load(context, ss), logic_error);
+    }
+
+    TEST(CiphertextTest, BGVRejectsNonInvertibleCorrectionFactor)
+    {
+        EncryptionParameters parms(scheme_type::bgv);
+        parms.set_poly_modulus_degree(64);
+        parms.set_coeff_modulus(CoeffModulus::Create(64, { 40 }));
+        parms.set_plain_modulus(65);
+        SEALContext context(parms, false, sec_level_type::none);
+
+        KeyGenerator keygen(context);
+        PublicKey pk;
+        keygen.create_public_key(pk);
+        Encryptor encryptor(context, pk);
+        Decryptor decryptor(context, keygen.secret_key());
+
+        Ciphertext ct;
+        encryptor.encrypt(Plaintext("1x^1 + 2"), ct);
+        Ciphertext encrypted;
+        encryptor.encrypt(Plaintext("3x^1 + 4"), encrypted);
+        Evaluator evaluator(context);
+
+        // Correction factors must be invertible modulo the plaintext modulus 65 = 5 * 13
+        ct.correction_factor() = 64;
+        ASSERT_TRUE(is_valid_for(ct, context));
+        for (uint64_t correction_factor : vector<uint64_t>{ 5, 13, 60 })
+        {
+            ct.correction_factor() = correction_factor;
+            ASSERT_FALSE(is_valid_for(ct, context));
+
+            Plaintext plain;
+            ASSERT_THROW(decryptor.decrypt(ct, plain), invalid_argument);
+            ASSERT_THROW(evaluator.add_inplace(encrypted, ct), invalid_argument);
+
+            stringstream stream;
+            ct.save(stream);
+            Ciphertext loaded;
+            ASSERT_THROW(loaded.load(context, stream), logic_error);
+        }
     }
 
     TEST(CiphertextTest, SaveFormatVersion)
