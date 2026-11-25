@@ -31,16 +31,15 @@ steps:
     configuration: '${{ parameters.configuration }}'
     msbuildVersion: 'latest'
 
-- task: VSTest@2
-  displayName: 'VsTest - native tests'
-  inputs:
-    testAssemblyVer2: |
-        **\${{ parameters.configuration }}\*test*.dll
-        **\${{ parameters.configuration }}\*test*.exe
-        !**\obj\**
-    platform: 'x64'
-    configuration: ${{ parameters.configuration }}
-    diagnosticsEnabled: True
+# Each binary is followed by `exit /b 1` on failure: a Windows script step reports only the
+# exit code of its last command, so without this a sealtest failure would be masked by a
+# passing sealctest. The Visual Studio generator is multi-config, so the binaries land in a
+# per-configuration subdirectory.
+- script: |
+    build\bin\${{ parameters.configuration }}\sealtest.exe || exit /b 1
+    build\bin\${{ parameters.configuration }}\sealctest.exe || exit /b 1
+  displayName: 'Run unit tests'
+  workingDirectory: '$(Build.SourcesDirectory)'
 
 - task: DotNetCoreCLI@2
   displayName: 'Restore SEALNet'
