@@ -18,6 +18,24 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/*
+   Microsoft SEAL prefixes the functions it compiles with seal_, so that they do not collide with other BLAKE2
+   implementations in the same program. The macros are function-like, so they rename declarations, definitions, and
+   calls, but not other uses of these names, such as seal::prng_type::blake2xb.
+*/
+#define blake2b_init(...) seal_blake2b_init(__VA_ARGS__)
+#define blake2b_init_key(...) seal_blake2b_init_key(__VA_ARGS__)
+#define blake2b_init_param(...) seal_blake2b_init_param(__VA_ARGS__)
+#define blake2b_update(...) seal_blake2b_update(__VA_ARGS__)
+#define blake2b_final(...) seal_blake2b_final(__VA_ARGS__)
+#define blake2b(...) seal_blake2b(__VA_ARGS__)
+#define blake2xb_init(...) seal_blake2xb_init(__VA_ARGS__)
+#define blake2xb_init_key(...) seal_blake2xb_init_key(__VA_ARGS__)
+#define blake2xb_update(...) seal_blake2xb_update(__VA_ARGS__)
+#define blake2xb_final(...) seal_blake2xb_final(__VA_ARGS__)
+#define blake2xb(...) seal_blake2xb(__VA_ARGS__)
+#define blake2(...) seal_blake2(__VA_ARGS__)
+
 #if defined(_MSC_VER)
 #define BLAKE2_PACKED(x) __pragma(pack(push, 1)) x __pragma(pack(pop))
 #else

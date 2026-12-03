@@ -3,9 +3,11 @@
 
 #include "seal/keygenerator.h"
 #include "seal/randomgen.h"
+#include "seal/util/hash.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <numeric>
 #include <set>
@@ -15,6 +17,26 @@
 
 using namespace seal;
 using namespace std;
+
+// Functions with the names used by the BLAKE2 and SHA-3 reference implementations. Microsoft SEAL bundles its own
+// copies of these functions under other names, so these definitions must not affect it.
+extern "C"
+{
+    int blake2b(void *, size_t, const void *, size_t, const void *, size_t)
+    {
+        return -1;
+    }
+
+    int blake2xb(void *, size_t, const void *, size_t, const void *, size_t)
+    {
+        return -1;
+    }
+
+    void shake256(uint8_t *out, size_t outlen, const uint8_t *, size_t)
+    {
+        memset(out, 0, outlen);
+    }
+}
 
 namespace sealtest
 {
@@ -161,6 +183,27 @@ namespace sealtest
         val3 = generator3->generate();
         ASSERT_NE(val1, val2);
         ASSERT_EQ(val2, val3);
+    }
+
+    TEST(RandomGenerator, BundledHashFunctions)
+    {
+        // Known answers; the BLAKE2b and SHAKE256 values agree with Python's hashlib
+        uint64_t input[3]{ 1, 2, 3 };
+        util::HashFunction::hash_block_type hash;
+        util::HashFunction::hash(input, 3, hash);
+        ASSERT_TRUE(
+            (hash == util::HashFunction::hash_block_type{
+                         { 0xbf451474c8cd0943, 0xa84de584e3dbbcc9, 0x17b0c4df53f9009b, 0x6b73263461edcf63 } }));
+
+        prng_seed_type seed{ 1, 2, 3, 4, 5, 6, 7, 8 };
+        array<uint64_t, 2> values;
+        Blake2xbPRNG(seed).generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
+        ASSERT_EQ(values[0], uint64_t(0xd422ea4960718439));
+        ASSERT_EQ(values[1], uint64_t(0x4c4c75b250de90f5));
+
+        Shake256PRNG(seed).generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
+        ASSERT_EQ(values[0], uint64_t(0xc4baafbd4eaf6924));
+        ASSERT_EQ(values[1], uint64_t(0x1fc249f060cc053b));
     }
 
     TEST(RandomGenerator, RandomSeededRNG)
