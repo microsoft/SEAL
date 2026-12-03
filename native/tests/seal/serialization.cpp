@@ -483,6 +483,21 @@ namespace sealtest
         ASSERT_EQ(istream::traits_type::eof(), inflated.peek());
         ASSERT_TRUE(inflater->failed());
     }
+
+    TEST(SerializationTest, ZstdLegacyFrame)
+    {
+        // Zstandard v0.7 frame holding "SEAL" in a raw block
+        const unsigned char frame[]{ 0x27, 0xB5, 0x2F, 0xFD, 0x00, 0x00, 0x40, 0x00,
+                                     0x04, 'S',  'E',  'A',  'L',  0xC0, 0x00, 0x00 };
+        string frame_bytes(reinterpret_cast<const char *>(frame), sizeof(frame));
+        istringstream input(frame_bytes);
+        auto inflater = util::ztools::make_zstd_inflate_buffer(
+            input, static_cast<streamoff>(frame_bytes.size()), MemoryManager::GetPool());
+        istream inflated(inflater.get());
+
+        ASSERT_EQ(istream::traits_type::eof(), inflated.peek());
+        ASSERT_TRUE(inflater->failed());
+    }
 #endif
 
     TEST(SerializationTest, SEALHeaderSaveLoad)

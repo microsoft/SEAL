@@ -16,6 +16,8 @@ if(NOT zstd_POPULATED)
     set(ZLIB_BUILD_STATIC ON CACHE BOOL "" FORCE)
     set(ZSTD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(ZSTD_MULTITHREAD_SUPPORT OFF CACHE BOOL "" FORCE)
+    # Microsoft SEAL writes only the current Zstandard format and does not need decoders for obsolete formats
+    set(ZSTD_LEGACY_SUPPORT OFF CACHE BOOL "" FORCE)
     mark_as_advanced(ZSTD_BUILD_CONTRIB)
     mark_as_advanced(ZSTD_BUILD_PROGRAMS)
     mark_as_advanced(ZSTD_BUILD_SHARED)

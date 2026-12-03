@@ -704,6 +704,21 @@ namespace seal
                             }
                         }
 
+                        // Accept only the current frame format, which Microsoft SEAL writes. A Zstandard library built
+                        // with legacy support would otherwise also decode frames in obsolete formats.
+                        if (!magic_checked_)
+                        {
+                            if (in_avail_ < 4 ||
+                                (static_cast<uint32_t>(in_next_[0]) | (static_cast<uint32_t>(in_next_[1]) << 8) |
+                                 (static_cast<uint32_t>(in_next_[2]) << 16) |
+                                 (static_cast<uint32_t>(in_next_[3]) << 24)) != ZSTD_MAGICNUMBER)
+                            {
+                                failed_ = true;
+                                return 0;
+                            }
+                            magic_checked_ = true;
+                        }
+
                         ZSTD_inBuffer input = { in_next_, in_avail_, 0 };
                         ZSTD_outBuffer output = { out_buf_.get(), buffer_size, 0 };
 
@@ -730,6 +745,7 @@ namespace seal
                     PointerStorage ptr_storage_;
                     ZSTD_customMem mem_;
                     ZSTD_DCtx *dctx_ = nullptr;
+                    bool magic_checked_ = false;
                 };
             } // namespace
 
