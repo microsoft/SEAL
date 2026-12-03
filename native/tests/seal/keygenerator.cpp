@@ -560,7 +560,7 @@ namespace sealtest
             ASSERT_LT(0, nested_count);
         };
 
-        auto save = [](const auto &obj, compr_mode_type compr_mode = Serialization::compr_mode_default) {
+        auto save = [](const auto &obj, compr_mode_type compr_mode = compr_mode_type::none) {
             stringstream ss;
             obj.save(ss, compr_mode);
             return ss.str();
@@ -590,8 +590,8 @@ namespace sealtest
             ASSERT_EQ(Serialization::format_version_minor, minor_of(save(pk)));
             ASSERT_EQ(Serialization::format_version_minor_bitpack, minor_of(save(pk, compr_mode_type::bitpack)));
             ASSERT_EQ(Serialization::format_version_minor, minor_of(save(keygen.create_public_key())));
-            vector<seal_byte> buffer(static_cast<size_t>(pk.save_size()));
-            auto out_size = pk.save(buffer.data(), buffer.size());
+            vector<seal_byte> buffer(static_cast<size_t>(pk.save_size(compr_mode_type::none)));
+            auto out_size = pk.save(buffer.data(), buffer.size(), compr_mode_type::none);
             ASSERT_EQ(
                 Serialization::format_version_minor,
                 minor_of(string(reinterpret_cast<const char *>(buffer.data()), static_cast<size_t>(out_size))));

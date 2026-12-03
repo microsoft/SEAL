@@ -505,7 +505,8 @@ namespace sealtest
         {
             // Serialize to stream
             Serialization::SEALHeader header, loaded_header;
-            header.compr_mode = Serialization::compr_mode_default;
+            header.version_minor = Serialization::format_version_minor_bitpack;
+            header.compr_mode = compr_mode_type::bitpack;
             header.size = 256;
 
             stringstream stream;
@@ -515,15 +516,16 @@ namespace sealtest
             ASSERT_EQ(Serialization::seal_magic, loaded_header.magic);
             ASSERT_EQ(Serialization::seal_header_size, loaded_header.header_size);
             ASSERT_EQ(Serialization::format_version_major, loaded_header.version_major);
-            ASSERT_EQ(Serialization::format_version_minor, loaded_header.version_minor);
-            ASSERT_EQ(Serialization::compr_mode_default, loaded_header.compr_mode);
+            ASSERT_EQ(Serialization::format_version_minor_bitpack, loaded_header.version_minor);
+            ASSERT_EQ(compr_mode_type::bitpack, loaded_header.compr_mode);
             ASSERT_EQ(0x00, loaded_header.reserved);
             ASSERT_EQ(256, loaded_header.size);
         }
         {
             // Serialize to buffer
             Serialization::SEALHeader header, loaded_header;
-            header.compr_mode = Serialization::compr_mode_default;
+            header.version_minor = Serialization::format_version_minor_bitpack;
+            header.compr_mode = compr_mode_type::bitpack;
             header.size = 256;
 
             vector<seal_byte> buffer(16);
@@ -533,8 +535,8 @@ namespace sealtest
             ASSERT_EQ(Serialization::seal_magic, loaded_header.magic);
             ASSERT_EQ(Serialization::seal_header_size, loaded_header.header_size);
             ASSERT_EQ(Serialization::format_version_major, loaded_header.version_major);
-            ASSERT_EQ(Serialization::format_version_minor, loaded_header.version_minor);
-            ASSERT_EQ(Serialization::compr_mode_default, loaded_header.compr_mode);
+            ASSERT_EQ(Serialization::format_version_minor_bitpack, loaded_header.version_minor);
+            ASSERT_EQ(compr_mode_type::bitpack, loaded_header.compr_mode);
             ASSERT_EQ(0x00, loaded_header.reserved);
             ASSERT_EQ(256, loaded_header.size);
         }
@@ -620,7 +622,9 @@ namespace sealtest
     TEST(SerializationTest, SEALHeaderUpgrade)
     {
         legacy_headers::SEALHeader_3_4 header_3_4;
-        header_3_4.compr_mode = Serialization::compr_mode_default;
+#ifdef SEAL_USE_ZLIB
+        header_3_4.compr_mode = compr_mode_type::zlib;
+#endif
         header_3_4.size = 0xF3F3;
 
         {
@@ -656,6 +660,42 @@ namespace sealtest
             ASSERT_FALSE(Serialization::IsValidHeader(header));
         }
     }
+
+#if !defined(SEAL_USE_ZLIB) || !defined(SEAL_USE_ZSTD)
+    TEST(SerializationTest, LoadWithoutCompressionLibrary)
+    {
+        using namespace placeholders;
+
+        // Values of compr_mode_type::zlib and compr_mode_type::zstd, and the CMake option that enables each
+        vector<pair<uint8_t, string>> modes;
+#ifndef SEAL_USE_ZLIB
+        modes.emplace_back(uint8_t(1), "SEAL_USE_ZLIB=ON");
+#endif
+#ifndef SEAL_USE_ZSTD
+        modes.emplace_back(uint8_t(2), "SEAL_USE_ZSTD=ON");
+#endif
+        for (const auto &mode : modes)
+        {
+            Serialization::SEALHeader header;
+            header.compr_mode = static_cast<compr_mode_type>(mode.first);
+            header.size = sizeof(Serialization::SEALHeader) + 16;
+            stringstream stream;
+            Serialization::SaveHeader(header, stream);
+            stream << string(16, '\0');
+
+            test_struct st;
+            try
+            {
+                Serialization::Load(bind(&test_struct::load_members, &st, _1), stream, false);
+                FAIL();
+            }
+            catch (const logic_error &e)
+            {
+                ASSERT_NE(string(e.what()).find(mode.second), string::npos);
+            }
+        }
+    }
+#endif
 
     TEST(SerializationTest, SaveLoadToStream)
     {

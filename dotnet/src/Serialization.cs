@@ -42,7 +42,7 @@ namespace Microsoft.Research.SEAL
     public abstract class Serialization
     {
         /// <summary>
-        /// The compression mode used by default.
+        /// The compression mode used by default: bit-packing, which requires no external library.
         /// </summary>
         public static readonly ComprModeType ComprModeDefault = ((Func<ComprModeType>)(() => {
             NativeMethods.Serialization_ComprModeDefault(out byte comprMode);
@@ -113,7 +113,7 @@ namespace Microsoft.Research.SEAL
             [FieldOffset(4)]public byte VersionMinor = FormatVersionMinor;
 
             /// <summary>A compr_mode_type indicating whether data after the header is compressed (1 byte)</summary>
-            [FieldOffset(5)]public ComprModeType ComprMode = ComprModeDefault;
+            [FieldOffset(5)]public ComprModeType ComprMode = ComprModeType.None;
 
             /// <summary>Reserved for future use and data alignment (2 bytes)</summary>
             [FieldOffset(6)]public ushort Reserved = 0;
@@ -424,7 +424,7 @@ namespace Microsoft.Research.SEAL
             [FieldOffset(2)]public byte ZeroByte = 0;
 
             /// <summary>ComprModeType</summary>
-            [FieldOffset(3)]public ComprModeType ComprMode = Serialization.ComprModeDefault;
+            [FieldOffset(3)]public ComprModeType ComprMode = ComprModeType.None;
 
             /// <summary>Size</summary>
             [FieldOffset(4)]public uint Size = 0;

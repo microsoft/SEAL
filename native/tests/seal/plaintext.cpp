@@ -285,7 +285,7 @@ namespace sealtest
             ASSERT_TRUE(plain.is_ntt_form());
 
             stringstream ss;
-            plain.save(ss);
+            plain.save(ss, compr_mode_type::none);
             Serialization::SEALHeader header;
             Serialization::LoadHeader(ss, header);
             ASSERT_EQ(Serialization::format_version_major, header.version_major);

@@ -4,7 +4,8 @@ After building `dotnet\src\SEALNet.csproj` you can create a NuGet package that y
 use to easily add Microsoft SEAL capabilities to all of your .NET projects.
 
 You will need to do the following:
-1. Compile both SEAL and SEAL_C projects with CMake. Build `dotnet\src\SEALNet.csproj`.
+1. Compile both SEAL and SEAL_C projects with CMake, with ZLIB and Zstandard enabled
+   (`-DSEAL_USE_ZLIB=ON -DSEAL_USE_ZSTD=ON`). Build `dotnet\src\SEALNet.csproj`.
 1. [Download and install the NuGet command line tool](https://docs.microsoft.com/en-us/nuget/install-nuget-client-tools).
 1. Run the command below to create NuGet package.
 1. Add NuGet package reference to your .NET projects.

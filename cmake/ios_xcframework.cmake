@@ -14,8 +14,10 @@
 #   commands; the consumer's link step pulls our .o files into their final
 #   binary. Required because iOS App Store policy disallows dlopen of
 #   arbitrary user dynamic code.
-# - zlib/zstd are merged into libseal.a via seal_combine_archives, so
-#   consumers don't need to link them separately.
+# - ZLIB and Zstandard support is enabled, as in the other packages, so that
+#   the XCFrameworks can load data compressed with them. zlib/zstd are merged
+#   into libseal.a via seal_combine_archives, so consumers don't need to link
+#   them separately.
 #
 # Usage (from project root):
 #   cmake -P cmake/ios_xcframework.cmake
@@ -78,6 +80,8 @@ set(COMMON_ARGS
     -GXcode
     -DSEAL_BUILD_SEAL_C=ON
     -DSEAL_BUILD_STATIC_SEAL_C=ON
+    -DSEAL_USE_ZLIB=ON
+    -DSEAL_USE_ZSTD=ON
     -DCMAKE_SYSTEM_NAME=iOS
     -DCMAKE_OSX_ARCHITECTURES=arm64
     -C "${SOURCE_DIR}/cmake/functions.ios.cmake"

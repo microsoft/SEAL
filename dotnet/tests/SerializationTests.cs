@@ -64,7 +64,9 @@ namespace SEALNetTest
             Serialization.SEALHeader loaded = new Serialization.SEALHeader();
             using (MemoryStream mem = new MemoryStream())
             {
-                header.ComprMode = Serialization.ComprModeDefault;
+                // Bit-packed data has serialization format version 4.6
+                header.VersionMinor = 6;
+                header.ComprMode = ComprModeType.BitPack;
                 header.Size = 256;
                 Assert.IsTrue(Serialization.IsValidHeader(header));
 
@@ -114,15 +116,15 @@ namespace SEALNetTest
 
                 byte cipherMinor = (byte)(cipher.IsNTTForm ? 1 : 0);
                 Assert.AreEqual(context.KeyContextData.Parms.Scheme != SchemeType.BFV, cipher.IsNTTForm);
-                Assert.AreEqual(cipherMinor, HeaderOf(s => cipher.Save(s)).VersionMinor);
+                Assert.AreEqual(cipherMinor, HeaderOf(s => cipher.Save(s, ComprModeType.None)).VersionMinor);
                 Assert.AreEqual((byte)6, HeaderOf(s => cipher.Save(s, ComprModeType.BitPack)).VersionMinor);
-                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => publicKey.Save(s)).VersionMinor);
+                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => publicKey.Save(s, ComprModeType.None)).VersionMinor);
                 Assert.AreEqual((byte)6, HeaderOf(s => publicKey.Save(s, ComprModeType.BitPack)).VersionMinor);
-                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => relinKeys.Save(s)).VersionMinor);
+                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => relinKeys.Save(s, ComprModeType.None)).VersionMinor);
                 Assert.AreEqual((byte)6, HeaderOf(s => relinKeys.Save(s, ComprModeType.BitPack)).VersionMinor);
-                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => keygen.SecretKey.Save(s)).VersionMinor);
+                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => keygen.SecretKey.Save(s, ComprModeType.None)).VersionMinor);
                 Assert.AreEqual((byte)6, HeaderOf(s => keygen.SecretKey.Save(s, ComprModeType.BitPack)).VersionMinor);
-                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => context.KeyContextData.Parms.Save(s)).VersionMinor);
+                Assert.AreEqual(Serialization.FormatVersionMinor, HeaderOf(s => context.KeyContextData.Parms.Save(s, ComprModeType.None)).VersionMinor);
             }
         }
         [TestMethod]
@@ -235,7 +237,7 @@ namespace SEALNetTest
             using (MemoryStream mem = new MemoryStream())
             {
                 Serialization.SEALHeader header = new Serialization.SEALHeader();
-                header.ComprMode = Serialization.ComprModeDefault;
+                header.ComprMode = ComprModeType.None;
                 header.Size = 0x7FFFFFC7;
                 Serialization.SaveHeader(header, mem);
                 mem.Seek(offset: 0, loc: SeekOrigin.Begin);

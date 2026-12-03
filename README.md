@@ -141,22 +141,23 @@ For example, if Microsoft GSL is available, Microsoft SEAL can allow `BatchEncod
 
 #### ZLIB and Zstandard
 
-ZLIB and Zstandard are widely used compression libraries. Microsoft SEAL can optionally use these libraries to compress data that is serialized.
+ZLIB and Zstandard are widely used compression libraries. Microsoft SEAL can optionally use them to compress serialized data, but it does not need them: its default compression mode, bit-packing, requires no external library.
 
 One may ask how compression can help when ciphertext and key data is supposed to be indistinguishable from random.
 In Microsoft SEAL `Ciphertext` objects consist of a large number of integers modulo specific prime numbers (`coeff_modulus` primes).
 When using the CKKS scheme in particular, these prime numbers can be quite small (e.g., 30 bits), but the data is nevertheless serialized as 64-bit integers.
-Therefore, it is not uncommon that almost half of the ciphertext bytes are zeros, and applying a general-purpose compression algorithm is a convenient way of getting rid of this wasted space.
-The BFV scheme benefits typically less from this technique, because the prime numbers used for the `coeff_modulus` encryption parameter tend to be larger, and integers modulo these prime numbers fill more of each 64-bit word.
+Therefore, it is not uncommon that almost half of the ciphertext bytes are zeros.
+The BFV scheme benefits typically less from compression, because the prime numbers used for the `coeff_modulus` encryption parameter tend to be larger, and integers modulo these prime numbers fill more of each 64-bit word.
 Compressed serialization can be applied to any serializable Microsoft SEAL object &ndash; not just to `Ciphertext` and keys.
 
-If Microsoft SEAL is compiled with ZLIB or Zstandard support, compression will automatically be used for serialization; see `Serialization::compr_mode_default` in [native/src/seal/serialization.h](native/src/seal/serialization.h).
-However, it is always possible to explicitly pass `compr_mode_type::none` to serialization methods to disable compression.
-If both ZLIB and Zstandard support are enabled, Zstandard is used by default due to its much better performance.
+Bit-packing (`compr_mode_type::bitpack` in C++, `ComprModeType.BitPack` in .NET) removes exactly the always-zero high-order bits described above, as well as low-order bits that are zero in every word, such as bits an application has cleared.
+For ciphertexts and keys its output is essentially as small as possible, and it is faster than both ZLIB and Zstandard.
+It is the default compression mode; see `Serialization::compr_mode_default` in [native/src/seal/serialization.h](native/src/seal/serialization.h).
+Objects saved with `compr_mode_type::bitpack` can be loaded only by Microsoft SEAL 4.6 or later.
+To disable compression, explicitly pass `compr_mode_type::none` to the serialization methods.
 
-Microsoft SEAL also provides bit-packing (`compr_mode_type::bitpack` in C++, `ComprModeType.BitPack` in .NET), which needs neither library and removes exactly the always-zero high-order bits described above, as well as low-order bits that are zero in every word, such as bits an application has cleared.
-For ciphertexts and keys it is typically smaller and faster than Zstandard, but for other data, such as plaintexts, Zstandard compresses much better.
-Bit-packing is never used by default, and objects saved with it can be loaded only by Microsoft SEAL 4.6 or later.
+ZLIB and Zstandard are general-purpose compressors: for ciphertexts and keys their output is larger and they are slower, but they can compress some other data slightly better, such as CKKS plaintexts encoding real numbers.
+They are disabled by default. Set `SEAL_USE_ZLIB=ON` or `SEAL_USE_ZSTD=ON` to enable them, which is also necessary to load data compressed with them, such as data that Microsoft SEAL 4.7 or earlier saved with its default settings.
 
 **Note:** The compressed or bit-packed size of a `SecretKey` can (in theory at least) reveal information about the key.
 In most common applications of Microsoft SEAL the size of a `SecretKey` would not be deliberately revealed to untrusted parties.
@@ -387,6 +388,8 @@ D=out/ios-xcframework  # working directory
 cmake -S . -B $D/build-device -GXcode   \
     -DSEAL_BUILD_SEAL_C=ON              \
     -DSEAL_BUILD_STATIC_SEAL_C=ON       \
+    -DSEAL_USE_ZLIB=ON                  \
+    -DSEAL_USE_ZSTD=ON                  \
     -DCMAKE_SYSTEM_NAME=iOS             \
     -DCMAKE_OSX_SYSROOT=iphoneos        \
     -DCMAKE_OSX_ARCHITECTURES=arm64     \
@@ -394,6 +397,8 @@ cmake -S . -B $D/build-device -GXcode   \
 cmake -S . -B $D/build-simulator -GXcode \
     -DSEAL_BUILD_SEAL_C=ON               \
     -DSEAL_BUILD_STATIC_SEAL_C=ON        \
+    -DSEAL_USE_ZLIB=ON                   \
+    -DSEAL_USE_ZSTD=ON                   \
     -DCMAKE_SYSTEM_NAME=iOS              \
     -DCMAKE_OSX_SYSROOT=iphonesimulator  \
     -DCMAKE_OSX_ARCHITECTURES=arm64      \
@@ -507,8 +512,8 @@ The following options can be used with CMake to configure the build. The default
 | SEAL_BUILD_DEPS        | **ON** / OFF                                                 | Set to `ON` to automatically download and build [optional dependencies](#optional-dependencies); otherwise CMake will attempt to locate pre-installed dependencies.                                    |
 | SEAL_USE_INTEL_HEXL    | ON / **OFF**                                                 | Set to `ON` to use Intel HEXL for low-level kernels. This improves performance only on processors with AVX-512; see [Intel HEXL](#intel-hexl).                                                         |
 | SEAL_USE_MSGSL         | **ON** / OFF                                                 | Build with Microsoft GSL support.                                                                                                                                                                      |
-| SEAL_USE_ZLIB          | **ON** / OFF                                                 | Build with ZLIB support.                                                                                                                                                                               |
-| SEAL_USE_ZSTD          | **ON** / OFF                                                 | Build with Zstandard support.                                                                                                                                                                          |
+| SEAL_USE_ZLIB          | ON / **OFF**                                                 | Build with ZLIB support.                                                                                                                                                                               |
+| SEAL_USE_ZSTD          | ON / **OFF**                                                 | Build with Zstandard support.                                                                                                                                                                          |
 | BUILD_SHARED_LIBS      | ON / **OFF**                                                 | Set to `ON` to build a shared library instead of a static library. Not supported in Windows.                                                                                                           |
 | SEAL_BUILD_SEAL_C      | ON / **OFF**                                                 | Build the C wrapper library SEAL_C. This is used by the C# wrapper and most users should have no reason to build it.                                                                                   |
 | SEAL_USE_CXX17         | **ON** / OFF                                                 | Set to `ON` to build Microsoft SEAL as C++17 for a positive performance impact.                                                                                                                        |

@@ -19,17 +19,6 @@ void example_serialization()
     print_example_banner("Example: Serialization");
 
     /*
-    We require ZLIB or Zstandard support for this example to be available,
-    because it saves objects with the default compression mode and discusses
-    the compressed sizes. Without ZLIB or Zstandard, the default compression
-    mode is compr_mode_type::none; bit-packing is never the default.
-    */
-#if (!defined(SEAL_USE_ZSTD) && !defined(SEAL_USE_ZLIB))
-    cout << "Neither ZLIB nor Zstandard support is enabled; this example is not available." << endl;
-    cout << endl;
-    return;
-#else
-    /*
     We start by briefly discussing the Serializable<T> class template. This is
     a wrapper class that can wrap any serializable class, which include:
 
@@ -141,28 +130,26 @@ void example_serialization()
             auto size = parms.save(shared_stream, compr_mode_type::zstd);
             auto size = parms.save(shared_stream, compr_mode_type::bitpack);
 
-        If Microsoft SEAL is compiled with Zstandard or ZLIB support, the default
-        is to use one of them. If available, Zstandard is preferred over ZLIB due
-        to its speed. Bit-packing is always available without Zstandard or ZLIB,
-        but it is not the default.
+        The default is bit-packing, which is always available. ZLIB and Zstandard
+        are available only if Microsoft SEAL is built with SEAL_USE_ZLIB=ON or
+        SEAL_USE_ZSTD=ON, which is also needed to load data compressed with them.
 
         Compression can have a substantial impact on the serialized data size,
         because ciphertext and key data consists of many uniformly random integers
         modulo the coeff_modulus primes. Especially when using CKKS, the primes in
         coeff_modulus can be relatively small compared to the 64-bit words used to
-        store the ciphertext and key data internally. Serialization writes full
-        64-bit words to the destination buffer or stream, possibly leaving in many
-        zero bytes corresponding to the high-order bytes of the 64-bit words. One
-        convenient way to get rid of these zeros is to apply a general-purpose
-        compression algorithm on the encrypted data. The compression rate can be
-        significant (up to 50-60%) when using CKKS with small primes. Bit-packing
-        instead removes the zero high-order bits of the 64-bit words directly, as
-        well as low-order bits that are zero in all of them, such as bits an
-        application has cleared. For ciphertext and key data it is typically
-        smaller and faster than Zstandard, but it is not a general-purpose
-        compressor, and for other data such as plaintexts Zstandard can produce
-        much smaller output. Bit-packing performs no integrity checking, and
-        loading bit-packed objects requires Microsoft SEAL 4.6 or later.
+        store the ciphertext and key data internally. Without compression,
+        serialization writes full 64-bit words to the destination buffer or
+        stream, leaving many zero bits corresponding to the high-order bits of the
+        64-bit words. Bit-packing removes exactly these bits, as well as low-order
+        bits that are zero in all of the words, such as bits an application has
+        cleared. For ciphertext and key data its output is essentially as small as
+        possible, and the savings can be significant (up to 50-60%) when using
+        CKKS with small primes. ZLIB and Zstandard are general-purpose
+        compressors: for ciphertext and key data their output is larger and they
+        are slower, but they can be slightly better for some other data, such as
+        CKKS plaintexts. Bit-packing performs no integrity checking, and loading
+        bit-packed objects requires Microsoft SEAL 4.6 or later.
         */
 
         /*
@@ -179,11 +166,11 @@ void example_serialization()
               compr_mode_type::zstd, or compr_mode_type::bitpack.
 
         As we can see from the print-out, the sizes returned by these functions
-        are significantly larger than the compressed size written into the shared
-        stream in the beginning. This is normal: compression yielded a significant
-        improvement in the data size, however, it is impossible to know ahead of
-        time the exact size of the compressed data. If compression is not used,
-        then the size is exactly determined by the encryption parameters.
+        are larger than the compressed size written into the shared stream in the
+        beginning. This is normal: compression reduced the data size, but it is
+        impossible to know ahead of time the exact size of the compressed data. If
+        compression is not used, then the size is exactly determined by the
+        encryption parameters.
         */
         print_line(__LINE__);
         cout << "EncryptionParameters: data size upper bound (compr_mode_type::none): "
@@ -274,7 +261,7 @@ void example_serialization()
         We serialize both relinearization keys to demonstrate the concrete size
         difference. If compressed serialization is used, the compression rate
         will be the same in both cases. We omit specifying the compression mode
-        to use the default, as determined by the Microsoft SEAL build system.
+        to use the default, bit-packing.
         */
         auto size_rlk = rlk.save(data_stream);
         auto size_rlk_big = rlk_big.save(data_stream);
@@ -388,18 +375,17 @@ void example_serialization()
         auto size_encrypted_prod = encrypted_prod.save(data_stream);
 
         /*
-        For comparison, we also save encrypted_prod with bit-packing, which is
-        designed for ciphertext and key data and is typically smaller and faster
-        than the default compression mode for such data. We save it to a separate
-        stream, because the client will load the result from data_stream.
+        For comparison, we also save encrypted_prod without compression. We save
+        it to a separate stream, because the client will load the result from
+        data_stream.
         */
-        stringstream bitpack_stream;
-        auto size_encrypted_prod_bitpack = encrypted_prod.save(bitpack_stream, compr_mode_type::bitpack);
+        stringstream uncompressed_stream;
+        auto size_encrypted_prod_uncompressed = encrypted_prod.save(uncompressed_stream, compr_mode_type::none);
 
         print_line(__LINE__);
         cout << "Ciphertext (secret-key): wrote " << size_encrypted_prod << " bytes" << endl;
         cout << "             "
-             << "Ciphertext (secret-key, bit-packed): wrote " << size_encrypted_prod_bitpack << " bytes" << endl;
+             << "Ciphertext (secret-key, uncompressed): wrote " << size_encrypted_prod_uncompressed << " bytes" << endl;
     }
 
     /*
@@ -478,5 +464,4 @@ void example_serialization()
     cout << "             "
          << "Size indicated in SEALHeader: " << header.size << " bytes" << endl;
     cout << endl;
-#endif
 }

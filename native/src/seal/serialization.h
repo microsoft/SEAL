@@ -47,15 +47,9 @@ namespace seal
     {
     public:
         /**
-        The compression mode used by default; prefer Zstandard
+        The compression mode used by default: bit-packing, which requires no external library
         */
-#if defined(SEAL_USE_ZSTD)
-        static constexpr compr_mode_type compr_mode_default = compr_mode_type::zstd;
-#elif defined(SEAL_USE_ZLIB)
-        static constexpr compr_mode_type compr_mode_default = compr_mode_type::zlib;
-#else
-        static constexpr compr_mode_type compr_mode_default = compr_mode_type::none;
-#endif
+        static constexpr compr_mode_type compr_mode_default = compr_mode_type::bitpack;
         /**
         The magic value indicating a Microsoft SEAL header.
         */

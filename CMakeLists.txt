@@ -73,7 +73,7 @@ if(NOT CMAKE_CONFIGURATION_TYPES)
     message(STATUS "Microsoft SEAL debug mode: ${SEAL_DEBUG}")
 else()
     # For multi-configuration generators, unset SEAL_DEBUG. Instead, set it as
-    # a compile-time define for debug builds only. In this case, to use SEAL internal 
+    # a compile-time define for debug builds only. In this case, to use SEAL internal
     # API in debug mode, downstream applications must compile with -DSEAL_DEBUG.
     # This is because many header files use SEAL_DEBUG to determine their behavior.
     unset(SEAL_DEBUG)
@@ -216,9 +216,9 @@ if(SEAL_USE_MSGSL)
     endif()
 endif()
 
-# [option] SEAL_USE_ZLIB (default: ON)
+# [option] SEAL_USE_ZLIB (default: OFF)
 set(SEAL_USE_ZLIB_OPTION_STR "Use ZLIB for compressed serialization")
-option(SEAL_USE_ZLIB ${SEAL_USE_ZLIB_OPTION_STR} ON)
+option(SEAL_USE_ZLIB ${SEAL_USE_ZLIB_OPTION_STR} OFF)
 message(STATUS "SEAL_USE_ZLIB: ${SEAL_USE_ZLIB}")
 
 if(SEAL_USE_ZLIB)
@@ -237,9 +237,9 @@ if(SEAL_USE_ZLIB)
     endif()
 endif()
 
-# [option] SEAL_USE_ZSTD (default: ON)
+# [option] SEAL_USE_ZSTD (default: OFF)
 set(SEAL_USE_ZSTD_OPTION_STR "Use Zstandard for compressed serialization")
-option(SEAL_USE_ZSTD ${SEAL_USE_ZSTD_OPTION_STR} ON)
+option(SEAL_USE_ZSTD ${SEAL_USE_ZSTD_OPTION_STR} OFF)
 message(STATUS "SEAL_USE_ZSTD: ${SEAL_USE_ZSTD}")
 
 if(SEAL_USE_ZSTD)

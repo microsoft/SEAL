@@ -48,6 +48,14 @@ namespace seal
 
     namespace
     {
+        // Values of compr_mode_type::zlib and compr_mode_type::zstd, which exist only if the library is enabled
+#ifndef SEAL_USE_ZLIB
+        constexpr uint8_t compr_mode_zlib_value = 1;
+#endif
+#ifndef SEAL_USE_ZSTD
+        constexpr uint8_t compr_mode_zstd_value = 2;
+#endif
+
         [[noreturn]] void expressive_rethrow_on_ios_base_failure(const ostream &stream)
         {
             if (!stream.rdbuf())
@@ -467,6 +475,19 @@ namespace seal
             {
                 throw logic_error("incompatible version");
             }
+#ifndef SEAL_USE_ZLIB
+            if (static_cast<uint8_t>(header.compr_mode) == compr_mode_zlib_value)
+            {
+                throw logic_error("loaded data is compressed with ZLIB; build Microsoft SEAL with SEAL_USE_ZLIB=ON");
+            }
+#endif
+#ifndef SEAL_USE_ZSTD
+            if (static_cast<uint8_t>(header.compr_mode) == compr_mode_zstd_value)
+            {
+                throw logic_error(
+                    "loaded data is compressed with Zstandard; build Microsoft SEAL with SEAL_USE_ZSTD=ON");
+            }
+#endif
             if (!IsValidHeader(header))
             {
                 throw logic_error("loaded SEALHeader is invalid");
