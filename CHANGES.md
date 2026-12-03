@@ -1,5 +1,20 @@
 # List of Changes
 
+## Version 4.8.0
+
+### Breaking Changes
+
+- The default compression mode is now bit-packing (`compr_mode_type::bitpack`, `ComprModeType.BitPack` in .NET), which requires no external library. For ciphertexts and keys its output is essentially as small as possible, and it is faster than ZLIB and Zstandard. Microsoft SEAL 4.5 and earlier cannot load data saved with it.
+- The CMake options `SEAL_USE_ZLIB` and `SEAL_USE_ZSTD` now default to `OFF`. They are needed to use `compr_mode_type::zlib` and `compr_mode_type::zstd`, and to load data compressed with ZLIB or Zstandard, such as data that Microsoft SEAL 4.7 or earlier saved with its default settings. Without them, loading such data throws `std::logic_error` with a message that names the option. The Android Studio project, `cmake/ios_xcframework.cmake`, and the instructions in `dotnet/nuget/NUGET.md` enable both.
+- The bundled BLAKE2 and SHA-3 functions now have the prefix `seal_`, such as `seal_blake2b` and `seal_shake256`, so that they no longer conflict with other implementations of these functions in the same program. Their headers `blake2.h`, `blake2-impl.h`, and `fips202.h` are no longer installed. The functions compute the same results.
+- The pkg-config files no longer add `-std=c++17` to the compiler flags ([PR #769](https://github.com/microsoft/SEAL/pull/769)). Code that uses a C++17 build of Microsoft SEAL must select C++17 or newer itself; compiling it as an older C++ version now fails with a clear error message, except with MSVC, where the headers adapt to the language version.
+- `Serialization.SEALHeader` in .NET now defaults to `ComprModeType.None`, as in C++.
+
+### Other Changes
+
+- Loading Zstandard-compressed data no longer accepts the obsolete Zstandard formats v0.5 through v0.7, which Microsoft SEAL never wrote. The bundled Zstandard is built without support for them.
+- The serialization examples no longer require ZLIB or Zstandard.
+
 ## Version 4.7.3
 
 - Fixed `Evaluator::add`, `Evaluator::add_inplace`, `Evaluator::sub`, `Evaluator::sub_inplace`, and `Evaluator::add_many` for BGV ciphertexts with different correction factors to multiply an operand by `-k` instead of `t - k`, where `t` is the plaintext modulus. This cost up to `log2(t)` bits of noise budget and could make the result decrypt incorrectly ([issue #768](https://github.com/microsoft/SEAL/issues/768)).

@@ -547,7 +547,7 @@ It is very easy to link your own applications and libraries with Microsoft SEAL 
 Simply add the following to your `CMakeLists.txt`:
 
 ```PowerShell
-find_package(SEAL 4.7 REQUIRED)
+find_package(SEAL 4.8 REQUIRED)
 target_link_libraries(<your target> SEAL::seal)
 ```
 
@@ -629,6 +629,19 @@ For contributing to Microsoft SEAL, please see [CONTRIBUTING.md](CONTRIBUTING.md
 ## Citing Microsoft SEAL
 
 To cite Microsoft SEAL in academic papers, please use the following BibTeX entries.
+
+### Version 4.8
+
+```tex
+    @misc{sealcrypto,
+        title = {{M}icrosoft {SEAL} (release 4.8)},
+        howpublished = {\url{https://github.com/Microsoft/SEAL}},
+        month = dec,
+        year = 2026,
+        note = {Microsoft Research, Redmond, WA.},
+        key = {SEAL}
+    }
+```
 
 ### Version 4.7
 
