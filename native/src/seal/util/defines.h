@@ -112,6 +112,12 @@ static_assert(sizeof(unsigned long long) == 8, "Require sizeof(unsigned long lon
 #define SEAL_DEBUG_V false
 #endif
 
+// The headers of a C++17 build of Microsoft SEAL use std::byte and other C++17 features, so code that includes them
+// must be compiled as C++17 or newer. On MSVC, msvc.h undefines SEAL_USE_STD_BYTE, so this check does not apply.
+#if defined(SEAL_USE_STD_BYTE) && (__cplusplus < 201703L)
+#error "Microsoft SEAL was built as C++17; compile code using it as C++17 or newer, or build it with SEAL_USE_CXX17=OFF"
+#endif
+
 // Use std::byte as byte type
 #ifdef SEAL_USE_STD_BYTE
 #include <cstddef>
