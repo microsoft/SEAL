@@ -3,7 +3,7 @@
 FetchContent_Declare(
     zlib
     GIT_REPOSITORY https://github.com/madler/zlib.git
-    GIT_TAG        da607da739fa6047df13e66a2af6b8bec7c2a498 # 1.3.2
+    GIT_TAG        99623ef7097352da7993ba614161fd6a311e046e # 1.4
 )
 FetchContent_GetProperties(zlib)
 

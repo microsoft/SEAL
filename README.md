@@ -119,10 +119,10 @@ The optional dependencies and their tested versions (other versions may work as 
 | ------------------------------------------------------ | -------------- | ------------------------------------------------ |
 | [Intel HEXL](https://github.com/IntelLabs/hexl)        | 1.2.6          | Acceleration of low-level kernels                |
 | [Microsoft GSL](https://github.com/microsoft/GSL)      | 5.0.1          | API extensions                                   |
-| [ZLIB](https://github.com/madler/zlib)                 | 1.3.2          | Compressed serialization                         |
-| [Zstandard](https://github.com/facebook/zstd)          | 1.5.7          | Compressed serialization (much faster than ZLIB) |
+| [ZLIB](https://github.com/madler/zlib)                 | 1.4            | Compressed serialization                         |
+| [Zstandard](https://github.com/facebook/zstd)          | 1.6.0          | Compressed serialization (much faster than ZLIB) |
 | [GoogleTest](https://github.com/google/googletest)     | 1.18.0         | For running tests                                |
-| [GoogleBenchmark](https://github.com/google/benchmark) | 1.9.5          | For running benchmarks                           |
+| [GoogleBenchmark](https://github.com/google/benchmark) | 1.10.0         | For running benchmarks                           |
 
 #### Intel HEXL
 
