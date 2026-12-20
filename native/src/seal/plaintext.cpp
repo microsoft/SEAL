@@ -220,10 +220,10 @@ namespace seal
             // Throw exceptions on std::ios_base::badbit and std::ios_base::failbit
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
-            stream.write(reinterpret_cast<const char *>(&parms_id_), sizeof(parms_id_type));
+            write_little_endian(stream, parms_id_.data(), parms_id_.size());
             uint64_t coeff_count64 = static_cast<uint64_t>(coeff_count_);
-            stream.write(reinterpret_cast<const char *>(&coeff_count64), sizeof(uint64_t));
-            stream.write(reinterpret_cast<const char *>(&scale_), sizeof(double));
+            write_little_endian(stream, coeff_count64);
+            write_little_endian(stream, scale_);
             data_.save(stream, compr_mode_type::none);
         }
         catch (const ios_base::failure &)
@@ -256,13 +256,13 @@ namespace seal
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
             parms_id_type parms_id{};
-            stream.read(reinterpret_cast<char *>(&parms_id), sizeof(parms_id_type));
+            read_little_endian(stream, parms_id.data(), parms_id.size());
 
             uint64_t coeff_count64 = 0;
-            stream.read(reinterpret_cast<char *>(&coeff_count64), sizeof(uint64_t));
+            read_little_endian(stream, coeff_count64);
 
             double scale = 0;
-            stream.read(reinterpret_cast<char *>(&scale), sizeof(double));
+            read_little_endian(stream, scale);
 
             // Set the metadata
             new_data.parms_id_ = parms_id;

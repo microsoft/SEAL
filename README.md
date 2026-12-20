@@ -238,7 +238,8 @@ A global install requires elevated (root or administrator) privileges.
 | Android | Android Studio |
 | FreeBSD | CMake (>= 3.22) |
 
-Microsoft SEAL requires a little-endian platform.
+Microsoft SEAL supports little-endian and big-endian platforms.
+It saves data in little-endian byte order on both, so data saved on one can be loaded on the other.
 
 **Note:** Microsoft SEAL compiled with Clang++ has much better runtime performance than one compiled with GNU G++.
 

@@ -14,6 +14,7 @@
 
 - With `SEAL_BUILD_DEPS=ON`, Microsoft SEAL now builds Zstandard 1.6.0, zlib 1.4, and Google Benchmark 1.10.0. Zstandard 1.6.0 fixes [CVE-2026-124851](https://www.cve.org/CVERecord?id=CVE-2026-124851): streaming decompression of malformed data, which Microsoft SEAL uses to load Zstandard-compressed objects, could expose uninitialized memory. Builds that use a pre-installed Zstandard should make sure that it includes this fix.
 - Loading Zstandard-compressed data no longer accepts the obsolete Zstandard formats v0.5 through v0.7, which Microsoft SEAL never wrote. The bundled Zstandard is built without support for them.
+- Microsoft SEAL now supports big-endian platforms. Data is saved in little-endian byte order on every platform, so the serialization format is unchanged, and data saved on a big-endian platform can be loaded on a little-endian one, and vice versa. Hashes of encryption parameters (`parms_id`) and the output of the seeded random number generators are also the same on both.
 - The serialization examples no longer require ZLIB or Zstandard.
 
 ## Version 4.7.3

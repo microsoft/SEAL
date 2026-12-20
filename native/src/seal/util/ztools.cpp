@@ -563,7 +563,7 @@ namespace seal
                     out_stream.exceptions(ios_base::badbit | ios_base::failbit);
 
                     // Write the header and the data
-                    out_stream.write(reinterpret_cast<const char *>(&header), sizeof(Serialization::SEALHeader));
+                    Serialization::SaveHeader(header, out_stream);
                     out_stream.write(reinterpret_cast<const char *>(in.cbegin()), safe_cast<streamsize>(in.size()));
                 }
                 catch (...)
@@ -944,7 +944,7 @@ namespace seal
                     out_stream.exceptions(ios_base::badbit | ios_base::failbit);
 
                     // Write the header and the data
-                    out_stream.write(reinterpret_cast<const char *>(&header), sizeof(Serialization::SEALHeader));
+                    Serialization::SaveHeader(header, out_stream);
                     out_stream.write(reinterpret_cast<const char *>(in.cbegin()), safe_cast<streamsize>(in.size()));
                 }
                 catch (...)

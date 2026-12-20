@@ -195,17 +195,17 @@ namespace seal
             // Throw exceptions on std::ios_base::badbit and std::ios_base::failbit
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
-            stream.write(reinterpret_cast<const char *>(&parms_id_), sizeof(parms_id_type));
+            write_little_endian(stream, parms_id_.data(), parms_id_.size());
             seal_byte is_ntt_form_byte = static_cast<seal_byte>(is_ntt_form_);
             stream.write(reinterpret_cast<const char *>(&is_ntt_form_byte), sizeof(seal_byte));
             uint64_t size64 = safe_cast<uint64_t>(size_);
-            stream.write(reinterpret_cast<const char *>(&size64), sizeof(uint64_t));
+            write_little_endian(stream, size64);
             uint64_t poly_modulus_degree64 = safe_cast<uint64_t>(poly_modulus_degree_);
-            stream.write(reinterpret_cast<const char *>(&poly_modulus_degree64), sizeof(uint64_t));
+            write_little_endian(stream, poly_modulus_degree64);
             uint64_t coeff_modulus_size64 = safe_cast<uint64_t>(coeff_modulus_size_);
-            stream.write(reinterpret_cast<const char *>(&coeff_modulus_size64), sizeof(uint64_t));
-            stream.write(reinterpret_cast<const char *>(&scale_), sizeof(double));
-            stream.write(reinterpret_cast<const char *>(&correction_factor_), sizeof(uint64_t));
+            write_little_endian(stream, coeff_modulus_size64);
+            write_little_endian(stream, scale_);
+            write_little_endian(stream, correction_factor_);
 
             if (has_seed_marker())
             {
@@ -264,21 +264,21 @@ namespace seal
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
             parms_id_type parms_id{};
-            stream.read(reinterpret_cast<char *>(&parms_id), sizeof(parms_id_type));
+            read_little_endian(stream, parms_id.data(), parms_id.size());
             seal_byte is_ntt_form_byte;
             stream.read(reinterpret_cast<char *>(&is_ntt_form_byte), sizeof(seal_byte));
             uint64_t size64 = 0;
-            stream.read(reinterpret_cast<char *>(&size64), sizeof(uint64_t));
+            read_little_endian(stream, size64);
             uint64_t poly_modulus_degree64 = 0;
-            stream.read(reinterpret_cast<char *>(&poly_modulus_degree64), sizeof(uint64_t));
+            read_little_endian(stream, poly_modulus_degree64);
             uint64_t coeff_modulus_size64 = 0;
-            stream.read(reinterpret_cast<char *>(&coeff_modulus_size64), sizeof(uint64_t));
+            read_little_endian(stream, coeff_modulus_size64);
             double scale = 0;
-            stream.read(reinterpret_cast<char *>(&scale), sizeof(double));
+            read_little_endian(stream, scale);
             uint64_t correction_factor = 1;
             if (version.major == 4)
             {
-                stream.read(reinterpret_cast<char *>(&correction_factor), sizeof(uint64_t));
+                read_little_endian(stream, correction_factor);
             }
 
             // Set values already at this point for the metadata validity check
@@ -353,7 +353,7 @@ namespace seal
                 {
                     // We only need to load the hash value; only Blake2xb is supported
                     prng_info.type() = prng_type::blake2xb;
-                    stream.read(reinterpret_cast<char *>(&prng_info.seed()), prng_seed_byte_count);
+                    read_little_endian(stream, prng_info.seed().data(), prng_info.seed().size());
                 }
                 else
                 {

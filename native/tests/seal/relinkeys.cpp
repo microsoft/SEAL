@@ -323,6 +323,7 @@ namespace sealtest
 
         auto patched = [&](size_t offset, uint64_t value) {
             string out = blob;
+            value = util::to_little_endian(value);
             out.replace(offset, sizeof(uint64_t), string(reinterpret_cast<const char *>(&value), sizeof(uint64_t)));
             return out;
         };
@@ -361,7 +362,7 @@ namespace sealtest
         // Trip the outer-dimension check, which throws after parms_id has been read.
         const size_t dim1_offset = Serialization::seal_header_size + sizeof(parms_id_type);
         ASSERT_GE(blob.size(), dim1_offset + sizeof(uint64_t));
-        uint64_t oversized = uint64_t(SEAL_POLY_MOD_DEGREE_MAX);
+        uint64_t oversized = util::to_little_endian(uint64_t(SEAL_POLY_MOD_DEGREE_MAX));
         blob.replace(
             dim1_offset, sizeof(uint64_t), string(reinterpret_cast<const char *>(&oversized), sizeof(uint64_t)));
 
@@ -580,13 +581,13 @@ namespace sealtest
         // Saves keys uncompressed, with each nested key saved with nested_mode
         auto save_with_nested = [&](compr_mode_type nested_mode) {
             stringstream members;
-            members.write(reinterpret_cast<const char *>(&keys.parms_id()), sizeof(parms_id_type));
+            util::write_little_endian(members, keys.parms_id().data(), keys.parms_id().size());
             uint64_t key_set_count = keys.data().size();
-            members.write(reinterpret_cast<const char *>(&key_set_count), sizeof(uint64_t));
+            util::write_little_endian(members, key_set_count);
             for (auto &key_set : keys.data())
             {
                 uint64_t key_count = key_set.size();
-                members.write(reinterpret_cast<const char *>(&key_count), sizeof(uint64_t));
+                util::write_little_endian(members, key_count);
                 for (auto &key : key_set)
                 {
                     key.save(members, nested_mode);

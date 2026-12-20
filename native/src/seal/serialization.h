@@ -4,11 +4,15 @@
 #pragma once
 
 #include "seal/version.h"
+#include "seal/util/common.h"
 #include "seal/util/defines.h"
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
 #include <iostream>
+#include <type_traits>
 
 namespace seal
 {
@@ -413,6 +417,84 @@ namespace seal
             std::function<void(std::istream &, SEALVersion)> load_members, const seal_byte *in, std::size_t size,
             bool clear_buffers, bool bounded_expansion);
     };
+
+    namespace util
+    {
+        /**
+        Writes a value of an arithmetic type to a stream in little-endian byte order.
+        */
+        template <typename T, typename = std::enable_if_t<std::is_arithmetic<T>::value>>
+        inline void write_little_endian(std::ostream &stream, T value)
+        {
+            convert_little_endian(&value, 1);
+            stream.write(reinterpret_cast<const char *>(&value), sizeof(T));
+        }
+
+        /**
+        Reads a value of an arithmetic type from a stream, where it is in little-endian byte order.
+        */
+        template <typename T, typename = std::enable_if_t<std::is_arithmetic<T>::value>>
+        inline void read_little_endian(std::istream &stream, T &value)
+        {
+            stream.read(reinterpret_cast<char *>(&value), sizeof(T));
+            convert_little_endian(&value, 1);
+        }
+
+        /**
+        Writes an array of values to a stream. Values of an arithmetic or an enumeration type are written in
+        little-endian byte order, and values of any other type as they are stored in memory.
+        */
+        template <typename T>
+        inline void write_little_endian(std::ostream &stream, const T *values, std::size_t count)
+        {
+#ifdef SEAL_BIG_ENDIAN
+            SEAL_IF_CONSTEXPR(sizeof(T) > 1 && (std::is_arithmetic<T>::value || std::is_enum<T>::value))
+            {
+                // Reverse the bytes of the values in a buffer that is cleared afterwards, as the values may be secret
+                const unsigned char *bytes = reinterpret_cast<const unsigned char *>(values);
+                unsigned char buffer[1024];
+                try
+                {
+                    while (count)
+                    {
+                        std::size_t buffer_count = std::min(count, sizeof(buffer) / sizeof(T));
+                        for (std::size_t i = 0; i < buffer_count; i++, bytes += sizeof(T))
+                        {
+                            std::reverse_copy(bytes, bytes + sizeof(T), buffer + i * sizeof(T));
+                        }
+                        stream.write(
+                            reinterpret_cast<const char *>(buffer),
+                            static_cast<std::streamsize>(buffer_count * sizeof(T)));
+                        count -= buffer_count;
+                    }
+                }
+                catch (...)
+                {
+                    seal_memzero(buffer, sizeof(buffer));
+                    throw;
+                }
+                seal_memzero(buffer, sizeof(buffer));
+                return;
+            }
+#endif
+            stream.write(
+                reinterpret_cast<const char *>(values), safe_cast<std::streamsize>(mul_safe(count, sizeof(T))));
+        }
+
+        /**
+        Reads an array of values from a stream, where values of an arithmetic or an enumeration type are in
+        little-endian byte order, and values of any other type as they are stored in memory.
+        */
+        template <typename T>
+        inline void read_little_endian(std::istream &stream, T *values, std::size_t count)
+        {
+            stream.read(reinterpret_cast<char *>(values), safe_cast<std::streamsize>(mul_safe(count, sizeof(T))));
+            SEAL_IF_CONSTEXPR(std::is_arithmetic<T>::value || std::is_enum<T>::value)
+            {
+                convert_little_endian(values, count);
+            }
+        }
+    } // namespace util
 
     namespace legacy_headers
     {

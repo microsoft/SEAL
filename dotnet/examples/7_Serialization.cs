@@ -443,7 +443,7 @@ namespace SEALNetExamples
                 [offset 6] 2-byte reserved field (unused)
                 [offset 8] 8-byte size in bytes of the serialized data, including the header
 
-            Currently Microsoft SEAL supports only little-endian systems.
+            The multi-byte values are in little-endian byte order, also on big-endian systems.
 
             As an example, we demonstrate the SEALHeader created by saving a plaintext.
             Note that the SEALHeader is never compressed, so there is no need to specify

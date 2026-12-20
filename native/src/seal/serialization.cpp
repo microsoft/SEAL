@@ -187,7 +187,12 @@ namespace seal
             // Throw exceptions on ios_base::badbit and ios_base::failbit
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
-            stream.write(reinterpret_cast<const char *>(&header), sizeof(SEALHeader));
+            // The multi-byte fields of the header are saved in little-endian byte order
+            SEALHeader header_le(header);
+            header_le.magic = to_little_endian(header.magic);
+            header_le.reserved = to_little_endian(header.reserved);
+            header_le.size = to_little_endian(header.size);
+            stream.write(reinterpret_cast<const char *>(&header_le), sizeof(SEALHeader));
         }
         catch (const ios_base::failure &)
         {
@@ -215,11 +220,19 @@ namespace seal
 
             stream.read(reinterpret_cast<char *>(&header), sizeof(SEALHeader));
 
+            // The multi-byte fields of the header are saved in little-endian byte order
+            SEALHeader header_le(header);
+            header.magic = from_little_endian(header.magic);
+            header.reserved = from_little_endian(header.reserved);
+            header.size = from_little_endian(header.size);
+
             // If header is invalid this may be an older header and we can try to automatically upgrade it
             if (try_upgrade_if_invalid && !IsValidHeader(header))
             {
                 // Try interpret the data as a Microsoft SEAL 3.4 header
-                legacy_headers::SEALHeader_3_4 header_3_4(header);
+                legacy_headers::SEALHeader_3_4 header_3_4(header_le);
+                header_3_4.magic = from_little_endian(header_3_4.magic);
+                header_3_4.size = from_little_endian(header_3_4.size);
 
                 SEALHeader new_header;
                 new_header.version_major = 3;

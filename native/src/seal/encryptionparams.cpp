@@ -25,8 +25,8 @@ namespace seal
             uint8_t scheme = static_cast<uint8_t>(scheme_);
 
             stream.write(reinterpret_cast<const char *>(&scheme), sizeof(uint8_t));
-            stream.write(reinterpret_cast<const char *>(&poly_modulus_degree64), sizeof(uint64_t));
-            stream.write(reinterpret_cast<const char *>(&coeff_modulus_size64), sizeof(uint64_t));
+            write_little_endian(stream, poly_modulus_degree64);
+            write_little_endian(stream, coeff_modulus_size64);
             for (const auto &mod : coeff_modulus_)
             {
                 mod.save(stream, compr_mode_type::none);
@@ -65,7 +65,7 @@ namespace seal
 
             // Read the poly_modulus_degree
             uint64_t poly_modulus_degree64 = 0;
-            stream.read(reinterpret_cast<char *>(&poly_modulus_degree64), sizeof(uint64_t));
+            read_little_endian(stream, poly_modulus_degree64);
 
             // Only check for upper bound; lower bound is zero for scheme_type::none
             if (poly_modulus_degree64 > SEAL_POLY_MOD_DEGREE_MAX)
@@ -75,7 +75,7 @@ namespace seal
 
             // Read the coeff_modulus size
             uint64_t coeff_modulus_size64 = 0;
-            stream.read(reinterpret_cast<char *>(&coeff_modulus_size64), sizeof(uint64_t));
+            read_little_endian(stream, coeff_modulus_size64);
 
             // Only check for upper bound; lower bound is zero for scheme_type::none
             if (coeff_modulus_size64 > SEAL_COEFF_MOD_COUNT_MAX)

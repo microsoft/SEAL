@@ -112,8 +112,9 @@ namespace seal
 
             constexpr uint64_t max_random = static_cast<uint64_t>(0xFFFFFFFFFFFFFFFFULL);
 
-            // Fill the destination buffer with fresh randomness
+            // Fill the destination buffer with fresh randomness, taking each word in little-endian byte order
             prng->generate(dest_byte_count, reinterpret_cast<seal_byte *>(destination));
+            convert_little_endian(destination, dest_byte_count / sizeof(uint64_t));
 
             for (size_t j = 0; j < coeff_modulus_size; j++)
             {
@@ -126,6 +127,7 @@ namespace seal
                     while (rand >= max_multiple)
                     {
                         prng->generate(sizeof(uint64_t), reinterpret_cast<seal_byte *>(&rand));
+                        rand = from_little_endian(rand);
                     }
                     return barrett_reduce_64(rand, modulus);
                 });
@@ -341,6 +343,7 @@ namespace seal
             // Sample a public seed for generating uniform randomness
             prng_seed_type public_prng_seed = {};
             bootstrap_prng->generate(prng_seed_byte_count, reinterpret_cast<seal_byte *>(public_prng_seed.data()));
+            convert_little_endian(public_prng_seed.data(), public_prng_seed.size());
 
             // Set up a new default PRNG for expanding u from the seed sampled above
             auto ciphertext_prng = UniformRandomGeneratorFactory::DefaultFactory()->create(public_prng_seed);

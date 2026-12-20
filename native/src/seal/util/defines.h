@@ -89,11 +89,15 @@ static_assert(sizeof(unsigned long long) == 8, "Require sizeof(unsigned long lon
 #error "Unsupported compiler"
 #endif
 
-// Require a little-endian platform. Microsoft SEAL saves data in the platform's byte order, so data saved on a
-// big-endian platform could not be loaded on a little-endian one, or vice versa. All MSVC targets are little-endian.
-#if (SEAL_COMPILER != SEAL_COMPILER_MSVC) && \
-    (!defined(__BYTE_ORDER__) || !defined(__ORDER_LITTLE_ENDIAN__) || (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__))
-#error "Microsoft SEAL requires a little-endian platform"
+// Detect a big-endian platform. Microsoft SEAL saves data in little-endian byte order, so on a big-endian platform it
+// converts the data it saves and loads; see to_little_endian in seal/util/common.h. All MSVC targets are
+// little-endian.
+#if (SEAL_COMPILER != SEAL_COMPILER_MSVC)
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+#define SEAL_BIG_ENDIAN
+#elif !defined(__BYTE_ORDER__) || !defined(__ORDER_LITTLE_ENDIAN__) || (__BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+#error "Microsoft SEAL requires a little-endian or a big-endian platform"
+#endif
 #endif
 
 // MSVC support

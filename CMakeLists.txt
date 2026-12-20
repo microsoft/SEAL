@@ -51,11 +51,6 @@ include(CheckSymbolExists)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/cmake)
 include(SEALMacros)
 
-# Microsoft SEAL requires a little-endian platform; see native/src/seal/util/defines.h.
-if(CMAKE_CXX_BYTE_ORDER STREQUAL "BIG_ENDIAN")
-    message(FATAL_ERROR "Microsoft SEAL requires a little-endian platform")
-endif()
-
 # Always build position-independent-code.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 

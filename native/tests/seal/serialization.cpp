@@ -91,16 +91,16 @@ namespace sealtest
             void save_members(ostream &stream)
             {
                 uint64_t n = static_cast<uint64_t>(words.size());
-                stream.write(reinterpret_cast<const char *>(&n), sizeof(uint64_t));
-                stream.write(reinterpret_cast<const char *>(words.data()), static_cast<streamsize>(words.size() * 8));
+                util::write_little_endian(stream, n);
+                util::write_little_endian(stream, words.data(), words.size());
             }
 
             void load_members(istream &stream)
             {
                 uint64_t n = 0;
-                stream.read(reinterpret_cast<char *>(&n), sizeof(uint64_t));
+                util::read_little_endian(stream, n);
                 words.resize(static_cast<size_t>(n));
-                stream.read(reinterpret_cast<char *>(words.data()), static_cast<streamsize>(n * 8));
+                util::read_little_endian(stream, words.data(), words.size());
             }
 
             streamoff save_size(compr_mode_type compr_mode) const
@@ -132,6 +132,14 @@ namespace sealtest
             }
         };
 
+        // Returns the bytes of the given SEALHeader as it is saved.
+        string header_bytes(const Serialization::SEALHeader &header)
+        {
+            string bytes(sizeof(Serialization::SEALHeader), '\0');
+            Serialization::SaveHeader(header, reinterpret_cast<seal_byte *>(&bytes[0]), bytes.size());
+            return bytes;
+        }
+
         // Wraps hand-crafted bit-packed blocks of a payload of original_size bytes in a SEALHeader and the 9-byte
         // prologue.
         string make_bitpack_stream(uint64_t original_size, const string &blocks)
@@ -140,7 +148,7 @@ namespace sealtest
             header.compr_mode = compr_mode_type::bitpack;
             header.version_minor = Serialization::format_version_minor_bitpack;
             header.size = sizeof(Serialization::SEALHeader) + 8 + 1 + blocks.size();
-            string stream(reinterpret_cast<const char *>(&header), sizeof(Serialization::SEALHeader));
+            string stream = header_bytes(header);
             unsigned char size_bytes[8]{};
             util::bitpack::store_uint64_le(size_bytes, original_size);
             stream.append(reinterpret_cast<const char *>(size_bytes), sizeof(size_bytes));
@@ -244,10 +252,10 @@ namespace sealtest
                     std::bind(&test_struct::save_members, &inner, _1), inner.save_size(inner_mode), inner_ss,
                     inner_mode, false);
                 string inner_bytes = inner_ss.str();
-                uint64_t inner_size = 0;
-                memcpy(&inner_size, &inner_bytes[8], sizeof(uint64_t));
+                auto inner_size_bytes = reinterpret_cast<unsigned char *>(&inner_bytes[8]);
+                uint64_t inner_size = util::bitpack::load_uint64_le(inner_size_bytes);
                 inner_size += inner_size_extra;
-                memcpy(&inner_bytes[8], &inner_size, sizeof(uint64_t));
+                util::bitpack::store_uint64_le(inner_size_bytes, inner_size);
                 stream.write(inner_bytes.data(), static_cast<streamsize>(inner_bytes.size()));
 
                 // Incompressible filler (splitmix64 output) so the outer compressed frame stays about as large as
@@ -627,10 +635,18 @@ namespace sealtest
 #endif
         header_3_4.size = 0xF3F3;
 
+        // Returns the header as it is saved, with its multi-byte fields in little-endian byte order
+        auto saved = [](legacy_headers::SEALHeader_3_4 header) {
+            header.magic = util::to_little_endian(header.magic);
+            header.size = util::to_little_endian(header.size);
+            return header;
+        };
+        auto saved_3_4 = saved(header_3_4);
+
         {
             Serialization::SEALHeader header;
             Serialization::LoadHeader(
-                reinterpret_cast<const seal_byte *>(&header_3_4), sizeof(legacy_headers::SEALHeader_3_4), header);
+                reinterpret_cast<const seal_byte *>(&saved_3_4), sizeof(legacy_headers::SEALHeader_3_4), header);
             ASSERT_TRUE(Serialization::IsValidHeader(header));
             ASSERT_EQ(3, header.version_major);
             ASSERT_EQ(4, header.version_minor);
@@ -640,8 +656,7 @@ namespace sealtest
         {
             Serialization::SEALHeader header;
             Serialization::LoadHeader(
-                reinterpret_cast<const seal_byte *>(&header_3_4), sizeof(legacy_headers::SEALHeader_3_4), header,
-                false);
+                reinterpret_cast<const seal_byte *>(&saved_3_4), sizeof(legacy_headers::SEALHeader_3_4), header, false);
 
             // No upgrade requested
             ASSERT_FALSE(Serialization::IsValidHeader(header));
@@ -652,7 +667,7 @@ namespace sealtest
         bad_magic.magic = 0x1234;
         legacy_headers::SEALHeader_3_4 bad_zero_byte = header_3_4;
         bad_zero_byte.zero_byte = 0x01;
-        for (const auto &bad : { bad_magic, bad_zero_byte })
+        for (const auto &bad : { saved(bad_magic), saved(bad_zero_byte) })
         {
             Serialization::SEALHeader header;
             Serialization::LoadHeader(
@@ -1074,7 +1089,7 @@ namespace sealtest
             // Overstate header.size (offset 8, 8 bytes) by 8 MB and append 8 MB it could skip into.
             constexpr uint64_t extra = uint64_t(8) << 20;
             uint64_t inflated = static_cast<uint64_t>(real_size) + extra;
-            memcpy(&bytes[8], &inflated, sizeof(uint64_t));
+            util::bitpack::store_uint64_le(reinterpret_cast<unsigned char *>(&bytes[8]), inflated);
             bytes.append(static_cast<size_t>(extra), '\0');
 
             NonSeekableBuffer buf(std::move(bytes));
@@ -1811,10 +1826,8 @@ namespace sealtest
         // block size (1 byte).
         string bytes = ss.str();
         bytes[25] = static_cast<char>(65);
-        uint64_t size = 0;
-        memcpy(&size, &bytes[8], sizeof(uint64_t));
-        size++;
-        memcpy(&bytes[8], &size, sizeof(uint64_t));
+        auto size_bytes = reinterpret_cast<unsigned char *>(&bytes[8]);
+        util::bitpack::store_uint64_le(size_bytes, util::bitpack::load_uint64_le(size_bytes) + 1);
         bytes.push_back(0);
 
         stringstream tampered(bytes);
@@ -1888,7 +1901,7 @@ namespace sealtest
             header.compr_mode = compr_mode_type::bitpack;
             header.version_minor = Serialization::format_version_minor_bitpack;
             header.size = sizeof(Serialization::SEALHeader) + 8 + 1 + 2 + body.size();
-            string blob(reinterpret_cast<const char *>(&header), sizeof(Serialization::SEALHeader));
+            string blob = header_bytes(header);
             unsigned char original_size[8]{};
             util::bitpack::store_uint64_le(original_size, 3);
             blob.append(reinterpret_cast<const char *>(original_size), sizeof(original_size));
@@ -2001,7 +2014,7 @@ namespace sealtest
             header.compr_mode = compr_mode_type::bitpack;
             header.version_minor = Serialization::format_version_minor_bitpack;
             header.size = static_cast<uint64_t>(sizeof(Serialization::SEALHeader) + 8 + 1 + 2 * block_count);
-            string blob(reinterpret_cast<const char *>(&header), sizeof(Serialization::SEALHeader));
+            string blob = header_bytes(header);
             unsigned char size_bytes[8]{};
             util::bitpack::store_uint64_le(size_bytes, original_size);
             blob.append(reinterpret_cast<const char *>(size_bytes), sizeof(size_bytes));
@@ -2119,10 +2132,8 @@ namespace sealtest
             if (mode != compr_mode_type::bitpack)
             {
                 string overstated = bytes;
-                uint64_t size = 0;
-                memcpy(&size, &overstated[8], sizeof(uint64_t));
-                size++;
-                memcpy(&overstated[8], &size, sizeof(uint64_t));
+                auto size_bytes = reinterpret_cast<unsigned char *>(&overstated[8]);
+                util::bitpack::store_uint64_le(size_bytes, util::bitpack::load_uint64_le(size_bytes) + 1);
                 NonSeekableBuffer buf(std::move(overstated));
                 istream in(&buf);
                 test_struct st2;

@@ -563,6 +563,9 @@ namespace seal
         /**
         Saves the DynArray to an output stream. The output is in binary format
         and not human-readable. The output stream must have the "binary" flag set.
+        Elements of an arithmetic or an enumeration type are saved in little-endian
+        byte order. Elements of any other type are saved as they are stored in
+        memory, so they can be loaded only on a platform with the same byte order.
 
         @param[out] stream The stream to save the DynArray to
         @param[in] compr_mode The desired compression mode
@@ -668,12 +671,10 @@ namespace seal
                 stream.exceptions(std::ios_base::badbit | std::ios_base::failbit);
 
                 std::uint64_t size64 = size_;
-                stream.write(reinterpret_cast<const char *>(&size64), sizeof(std::uint64_t));
+                util::write_little_endian(stream, size64);
                 if (size_)
                 {
-                    stream.write(
-                        reinterpret_cast<const char *>(cbegin()),
-                        util::safe_cast<std::streamsize>(util::mul_safe(size_, sizeof(T))));
+                    util::write_little_endian(stream, cbegin(), size_);
                 }
             }
             catch (const std::ios_base::failure &)
@@ -699,7 +700,7 @@ namespace seal
                 stream.exceptions(std::ios_base::badbit | std::ios_base::failbit);
 
                 std::uint64_t size64 = 0;
-                stream.read(reinterpret_cast<char *>(&size64), sizeof(std::uint64_t));
+                util::read_little_endian(stream, size64);
 
                 // Check (optionally) that the size in the metadata does not exceed
                 // in_size_bound. A strict_bound caller enforces the bound even when it
@@ -717,9 +718,7 @@ namespace seal
                 // Read data
                 if (size_)
                 {
-                    stream.read(
-                        reinterpret_cast<char *>(begin()),
-                        util::safe_cast<std::streamsize>(util::mul_safe(size_, sizeof(T))));
+                    util::read_little_endian(stream, begin(), size_);
                 }
             }
             catch (const std::ios_base::failure &)

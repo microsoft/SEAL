@@ -38,7 +38,7 @@ namespace sealtest
                     auto out = reinterpret_cast<uint64_t *>(buffer_begin_);
                     for (size_t i = 0; i < buffer_size_ / sizeof(uint64_t); i++)
                     {
-                        out[i] = next_ < words_.size() ? words_[next_++] : 0;
+                        out[i] = to_little_endian(next_ < words_.size() ? words_[next_++] : uint64_t(0));
                     }
                 }
 

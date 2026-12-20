@@ -432,6 +432,61 @@ namespace seal
                                                                 static_cast<std::size_t>(bit_count));
         }
 
+        /**
+        Reverses the order of the bytes of an unsigned integer.
+        */
+        template <typename T, typename = std::enable_if_t<std::is_unsigned<T>::value>>
+        SEAL_NODISCARD inline constexpr T reverse_bytes(T operand) noexcept
+        {
+            T result = 0;
+            for (std::size_t i = 0; i < sizeof(T); i++)
+            {
+                result = static_cast<T>((result << bits_per_byte) | (operand & 0xFF));
+                operand = static_cast<T>(operand >> bits_per_byte);
+            }
+            return result;
+        }
+
+        /**
+        Converts an unsigned integer from the byte order of the platform to little-endian byte order, in which
+        Microsoft SEAL saves data. Returns the operand unchanged on a little-endian platform.
+        */
+        template <typename T, typename = std::enable_if_t<std::is_unsigned<T>::value>>
+        SEAL_NODISCARD inline constexpr T to_little_endian(T operand) noexcept
+        {
+#ifdef SEAL_BIG_ENDIAN
+            return reverse_bytes(operand);
+#else
+            return operand;
+#endif
+        }
+
+        /**
+        Converts an unsigned integer from little-endian byte order to the byte order of the platform.
+        */
+        template <typename T, typename = std::enable_if_t<std::is_unsigned<T>::value>>
+        SEAL_NODISCARD inline constexpr T from_little_endian(T operand) noexcept
+        {
+            return to_little_endian(operand);
+        }
+
+        /**
+        Converts an array of values in place between the byte order of the platform and little-endian byte order.
+        The conversion is its own inverse, and does nothing on a little-endian platform. The values must be of an
+        arithmetic or an enumeration type.
+        */
+        template <typename T>
+        inline void convert_little_endian(SEAL_MAYBE_UNUSED T *values, SEAL_MAYBE_UNUSED std::size_t count) noexcept
+        {
+#ifdef SEAL_BIG_ENDIAN
+            unsigned char *bytes = reinterpret_cast<unsigned char *>(values);
+            for (std::size_t i = 0; sizeof(T) > 1 && i < count; i++, bytes += sizeof(T))
+            {
+                std::reverse(bytes, bytes + sizeof(T));
+            }
+#endif
+        }
+
         inline void get_msb_index_generic(unsigned long *result, std::uint64_t value)
         {
 #ifdef SEAL_DEBUG

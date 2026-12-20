@@ -150,17 +150,17 @@ namespace seal
             // Bit of a bit-packed block's width byte indicating that a shift byte follows the prefix byte.
             constexpr unsigned char bitpack_shift_flag = 0x80;
 
-            // The bit-packed format is little-endian, as is every platform Microsoft SEAL supports (see
-            // seal/util/defines.h), so words are loaded and stored in the platform's byte order.
+            // The bit-packed format is little-endian
             SEAL_NODISCARD inline std::uint64_t load_uint64_le(const unsigned char *src) noexcept
             {
                 std::uint64_t result = 0;
                 std::memcpy(&result, src, sizeof(result));
-                return result;
+                return from_little_endian(result);
             }
 
             inline void store_uint64_le(unsigned char *dst, std::uint64_t value) noexcept
             {
+                value = to_little_endian(value);
                 std::memcpy(dst, &value, sizeof(value));
             }
 

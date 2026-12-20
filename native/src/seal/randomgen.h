@@ -351,7 +351,7 @@ namespace seal
         {
             std::uint32_t result;
             generate(sizeof(result), reinterpret_cast<seal_byte *>(&result));
-            return result;
+            return util::from_little_endian(result);
         }
 
         /**

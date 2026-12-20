@@ -198,10 +198,12 @@ namespace sealtest
         prng_seed_type seed{ 1, 2, 3, 4, 5, 6, 7, 8 };
         array<uint64_t, 2> values;
         Blake2xbPRNG(seed).generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
+        util::convert_little_endian(values.data(), values.size());
         ASSERT_EQ(values[0], uint64_t(0xd422ea4960718439));
         ASSERT_EQ(values[1], uint64_t(0x4c4c75b250de90f5));
 
         Shake256PRNG(seed).generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
+        util::convert_little_endian(values.data(), values.size());
         ASSERT_EQ(values[0], uint64_t(0xc4baafbd4eaf6924));
         ASSERT_EQ(values[1], uint64_t(0x1fc249f060cc053b));
     }

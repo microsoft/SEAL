@@ -50,17 +50,17 @@ namespace seal
             uint64_t keys_dim1 = static_cast<uint64_t>(keys_.size());
 
             // Save the parms_id
-            stream.write(reinterpret_cast<const char *>(&parms_id_), sizeof(parms_id_type));
+            write_little_endian(stream, parms_id_.data(), parms_id_.size());
 
             // Save the size of keys_
-            stream.write(reinterpret_cast<const char *>(&keys_dim1), sizeof(uint64_t));
+            write_little_endian(stream, keys_dim1);
 
             // Now loop again over keys_dim1
             for (size_t index = 0; index < keys_dim1; index++)
             {
                 // Save second dimension of keys_
                 uint64_t keys_dim2 = static_cast<uint64_t>(keys_[index].size());
-                stream.write(reinterpret_cast<const char *>(&keys_dim2), sizeof(uint64_t));
+                write_little_endian(stream, keys_dim2);
 
                 // Loop over keys_dim2 and save all (or none)
                 for (size_t j = 0; j < keys_dim2; j++)
@@ -106,11 +106,11 @@ namespace seal
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
             // Read the parms_id
-            stream.read(reinterpret_cast<char *>(&new_parms_id), sizeof(parms_id_type));
+            read_little_endian(stream, new_parms_id.data(), new_parms_id.size());
 
             // Read in the size of keys_
             uint64_t keys_dim1 = 0;
-            stream.read(reinterpret_cast<char *>(&keys_dim1), sizeof(uint64_t));
+            read_little_endian(stream, keys_dim1);
 
             // Bound keys_dim1 by the number of key-switching keys this context can
             // legitimately require, not the compile-time maximum. For Galois keys
@@ -136,7 +136,7 @@ namespace seal
             {
                 // Read the size of the second dimension
                 uint64_t keys_dim2 = 0;
-                stream.read(reinterpret_cast<char *>(&keys_dim2), sizeof(uint64_t));
+                read_little_endian(stream, keys_dim2);
 
                 // Bound keys_dim2 by the context's RNS decomposition count rather
                 // than the compile-time maximum, for the same reason as above.

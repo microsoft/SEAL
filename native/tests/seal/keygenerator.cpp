@@ -540,7 +540,7 @@ namespace sealtest
                 uint64_t value;
                 memcpy(&value, blob.data() + offset, sizeof(uint64_t));
                 offset += sizeof(uint64_t);
-                return value;
+                return util::from_little_endian(value);
             };
             size_t nested_count = 0;
             for (uint64_t i = 0, dim1 = read_u64(); i < dim1; i++)

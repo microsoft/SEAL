@@ -111,7 +111,7 @@ namespace seal
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
             stream.write(reinterpret_cast<const char *>(&type_), sizeof(prng_type));
-            stream.write(reinterpret_cast<const char *>(seed_.data()), prng_seed_byte_count);
+            write_little_endian(stream, seed_.data(), seed_.size());
         }
         catch (const ios_base::failure &)
         {
@@ -144,7 +144,7 @@ namespace seal
             }
 
             // Read the seed data
-            stream.read(reinterpret_cast<char *>(info.seed_.data()), prng_seed_byte_count);
+            read_little_endian(stream, info.seed_.data(), info.seed_.size());
 
             swap(*this, info);
 
@@ -206,10 +206,16 @@ namespace seal
 
     void Blake2xbPRNG::refill_buffer()
     {
-        // Fill the randomness buffer
-        if (blake2xb(
-                buffer_begin_, buffer_size_, &counter_, sizeof(counter_), seed_.cbegin(),
-                seed_.size() * sizeof(decltype(seed_)::type)) != 0)
+        // Fill the randomness buffer; the seed and the counter are hashed in little-endian byte order
+        array<uint64_t, prng_seed_uint64_count> seed_le;
+        copy_n(seed_.cbegin(), prng_seed_uint64_count, seed_le.begin());
+        convert_little_endian(seed_le.data(), seed_le.size());
+        uint64_t counter_le = to_little_endian(counter_);
+        int ret = blake2xb(
+            buffer_begin_, buffer_size_, &counter_le, sizeof(counter_le), seed_le.data(),
+            seed_le.size() * bytes_per_uint64);
+        seal_memzero(seed_le.data(), seed_le.size() * bytes_per_uint64);
+        if (ret != 0)
         {
             throw runtime_error("blake2xb failed");
         }
@@ -218,10 +224,11 @@ namespace seal
 
     void Shake256PRNG::refill_buffer()
     {
-        // Fill the randomness buffer
+        // Fill the randomness buffer; the seed and the counter are hashed in little-endian byte order
         array<uint64_t, prng_seed_uint64_count + 1> seed_ext;
         copy_n(seed_.cbegin(), prng_seed_uint64_count, seed_ext.begin());
         seed_ext[prng_seed_uint64_count] = counter_;
+        convert_little_endian(seed_ext.data(), seed_ext.size());
         shake256(
             reinterpret_cast<uint8_t *>(buffer_begin_), buffer_size_,
             reinterpret_cast<const uint8_t *>(seed_ext.data()), seed_ext.size() * bytes_per_uint64);

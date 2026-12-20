@@ -268,7 +268,7 @@ namespace sealtest
 
         // The DynArray element count is the final 8 bytes of a coeff_count-0 plaintext.
         ASSERT_GE(blob.size(), sizeof(uint64_t));
-        uint64_t evil = uint64_t(1) << 31;
+        uint64_t evil = util::to_little_endian(uint64_t(1) << 31);
         blob.replace(
             blob.size() - sizeof(uint64_t), sizeof(uint64_t),
             string(reinterpret_cast<const char *>(&evil), sizeof(uint64_t)));

@@ -23,7 +23,7 @@ namespace seal
             // Throw exceptions on std::ios_base::badbit and std::ios_base::failbit
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
-            stream.write(reinterpret_cast<const char *>(&value_), sizeof(uint64_t));
+            write_little_endian(stream, value_);
         }
         catch (const ios_base::failure &)
         {
@@ -47,7 +47,7 @@ namespace seal
             stream.exceptions(ios_base::badbit | ios_base::failbit);
 
             uint64_t value;
-            stream.read(reinterpret_cast<char *>(&value), sizeof(uint64_t));
+            read_little_endian(stream, value);
             set_value(value);
         }
         catch (const ios_base::failure &)

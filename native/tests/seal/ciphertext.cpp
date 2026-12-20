@@ -241,7 +241,7 @@ namespace sealtest
 
         // The DynArray element count is the final 8 bytes of a size-0 ciphertext.
         ASSERT_GE(blob.size(), sizeof(uint64_t));
-        uint64_t evil = uint64_t(1) << 31;
+        uint64_t evil = util::to_little_endian(uint64_t(1) << 31);
         blob.replace(
             blob.size() - sizeof(uint64_t), sizeof(uint64_t),
             string(reinterpret_cast<const char *>(&evil), sizeof(uint64_t)));
@@ -268,7 +268,7 @@ namespace sealtest
 
         constexpr size_t size_offset = sizeof(Serialization::SEALHeader) + sizeof(parms_id_type) + sizeof(seal_byte);
         ASSERT_GE(blob.size(), size_offset + sizeof(uint64_t));
-        uint64_t invalid_size = 3;
+        uint64_t invalid_size = util::to_little_endian(uint64_t(3));
         blob.replace(
             size_offset, sizeof(invalid_size),
             string(reinterpret_cast<const char *>(&invalid_size), sizeof(invalid_size)));
