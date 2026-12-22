@@ -26,6 +26,35 @@ namespace seal
         // ensure symbol is created.
         SEAL_CONSTEXPR_MEMBER_DEF constexpr size_t MemoryPool::first_alloc_count;
 
+        namespace
+        {
+            // Holds the spinlock of a MemoryPoolHeadMT until the end of the scope.
+            class SpinLockGuard
+            {
+            public:
+                explicit SpinLockGuard(atomic<bool> &locked) : locked_(locked)
+                {
+                    bool expected = false;
+                    while (!locked_.compare_exchange_strong(expected, true, memory_order_acquire))
+                    {
+                        expected = false;
+                    }
+                }
+
+                ~SpinLockGuard()
+                {
+                    locked_.store(false, memory_order_release);
+                }
+
+                SpinLockGuard(const SpinLockGuard &copy) = delete;
+
+                SpinLockGuard &operator=(const SpinLockGuard &assign) = delete;
+
+            private:
+                atomic<bool> &locked_;
+            };
+        } // namespace
+
         MemoryPoolHeadMT::MemoryPoolHeadMT(size_t item_byte_count, bool clear_on_destruction)
             : clear_on_destruction_(clear_on_destruction), locked_(false), item_byte_count_(item_byte_count),
               item_count_(MemoryPool::first_alloc_count), first_item_(nullptr)
@@ -106,11 +135,8 @@ namespace seal
 
         MemoryPoolItem *MemoryPoolHeadMT::get()
         {
-            bool expected = false;
-            while (!locked_.compare_exchange_strong(expected, true, memory_order_acquire))
-            {
-                expected = false;
-            }
+            // Release the spinlock on every exit, also when an allocation below throws std::bad_alloc.
+            SpinLockGuard lock_guard(locked_);
             MemoryPoolItem *old_first = first_item_;
 
             // Is pool empty?
@@ -163,14 +189,12 @@ namespace seal
                     new_item = new MemoryPoolItem(new_alloc.data_ptr);
                 }
 
-                locked_.store(false, memory_order_release);
                 return new_item;
             }
 
             // Pool is not empty
             first_item_ = old_first->next();
             old_first->next() = nullptr;
-            locked_.store(false, memory_order_release);
             return old_first;
         }
 
