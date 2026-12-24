@@ -114,6 +114,8 @@ namespace seal
         6. reserved for future use and data alignment (2 bytes)
         7. the size in bytes of the entire serialized object, including the header (8 bytes)
 
+        The multi-byte fields are saved in little-endian byte order.
+
         Microsoft SEAL 4.4.x and earlier wrote the library version number instead
         of the serialization format version number. Bit-packed objects are written
         with format version 4.6.

@@ -94,6 +94,8 @@ namespace Microsoft.Research.SEAL
         /// 6. reserved for future use and data alignment (2 bytes)
         /// 7. the size in bytes of the entire serialized object, including the header (8 bytes)
         ///
+        /// The multi-byte fields are saved in little-endian byte order.
+        ///
         /// Microsoft SEAL 4.4.x and earlier wrote the library version number instead of the serialization format
         /// version number. Bit-packed objects are written with format version 4.6.
         /// </remarks>
@@ -465,7 +467,7 @@ namespace Microsoft.Research.SEAL
                 Reserved = assign.Reserved;
             }
 
-            /// <summary>Copies a given SEALHeader to the current one as a byte array.</summary>
+            /// <summary>Reads the saved bytes of a given SEALHeader as a SEALHeader_3_4.</summary>
             /// <param name="assign">The SEALHeader to copy from</param>
             /// <exception cref="ArgumentNullException">if assign is null</exception>
             public void Set(Serialization.SEALHeader assign)
@@ -473,9 +475,11 @@ namespace Microsoft.Research.SEAL
                 if (null == assign)
                     throw new ArgumentNullException(nameof(assign));
 
-                GCHandle gch = GCHandle.Alloc(this, GCHandleType.Pinned);
-                Marshal.StructureToPtr(assign, gch.AddrOfPinnedObject(), false);
-                gch.Free();
+                Magic = assign.Magic;
+                ZeroByte = assign.HeaderSize;
+                ComprMode = (ComprModeType)assign.VersionMajor;
+                Size = assign.VersionMinor | (uint)assign.ComprMode << 8 | (uint)assign.Reserved << 16;
+                Reserved = assign.Size;
             }
         };
     }

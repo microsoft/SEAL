@@ -17,6 +17,7 @@
 #include "seal/c/publickey.h"
 #include "seal/c/sealcontext.h"
 #include "seal/c/secretkey.h"
+#include "seal/c/serialization.h"
 #include <algorithm>
 #include <limits>
 #include <vector>
@@ -65,6 +66,33 @@ namespace sealtest
         ASSERT_EQ(E_INVALIDARG, Plaintext_ToString(plain, nullptr, &length));
 
         ASSERT_EQ(S_OK, Plaintext_Destroy(plain));
+    }
+
+    TEST(CAbiSerializationTest, SavedHeaderIsValid)
+    {
+        void *plain = nullptr;
+        ASSERT_EQ(S_OK, Plaintext_Create1(nullptr, &plain));
+        std::vector<uint8_t> saved(1024);
+        int64_t out_bytes = 0;
+        ASSERT_EQ(S_OK, Plaintext_Save(plain, saved.data(), saved.size(), 0, &out_bytes));
+        ASSERT_EQ(S_OK, Plaintext_Destroy(plain));
+
+        // The magic number is saved in little-endian byte order
+        ASSERT_EQ(uint8_t(0x5E), saved[0]);
+        ASSERT_EQ(uint8_t(0xA1), saved[1]);
+
+        uint8_t header_size = 0;
+        ASSERT_EQ(S_OK, Serialization_SEALHeaderSize(&header_size));
+        bool result = false;
+        ASSERT_EQ(S_OK, Serialization_IsCompatibleVersion(saved.data(), header_size, &result));
+        ASSERT_TRUE(result);
+        result = false;
+        ASSERT_EQ(S_OK, Serialization_IsValidHeader(saved.data(), header_size, &result));
+        ASSERT_TRUE(result);
+
+        std::swap(saved[0], saved[1]);
+        ASSERT_EQ(S_OK, Serialization_IsValidHeader(saved.data(), header_size, &result));
+        ASSERT_FALSE(result);
     }
 
     TEST(CAbiBoundsTest, KeyListBoundsPreserveEmptySlots)

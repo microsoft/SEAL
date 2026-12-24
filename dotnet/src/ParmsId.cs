@@ -69,11 +69,7 @@ namespace Microsoft.Research.SEAL
             StringBuilder result = new StringBuilder();
             for (int i = 0; i < ULongCount; i++)
             {
-                byte[] bytes = BitConverter.GetBytes(Block[i]);
-                for (int b = bytes.Length - 1; b >= 0; b--)
-                {
-                    result.Append(BitConverter.ToString(bytes, b, length: 1));
-                }
+                result.Append(Block[i].ToString("X16"));
                 if (i < (ULongCount - 1))
                     result.Append(" ");
             }

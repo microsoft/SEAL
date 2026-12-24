@@ -25,7 +25,7 @@ namespace seal
 
         void HashFunction::hash(const uint64_t *input, size_t uint64_count, hash_block_type &destination)
         {
-            // The input is hashed, and the hash is returned, in little-endian byte order
+            // The input and output of BLAKE2b are in little-endian byte order
 #ifdef SEAL_BIG_ENDIAN
             blake2b_state state;
             bool failed = blake2b_init(&state, hash_block_byte_count) != 0;

@@ -146,7 +146,11 @@ namespace SEALNetTest
             }
 
             LegacyHeaders.SEALHeader_3_4 header_3_4 = new LegacyHeaders.SEALHeader_3_4();
-            header_3_4.Size = 0xF3F3;
+            if (Serialization.IsSupportedComprMode(ComprModeType.ZLIB))
+            {
+                header_3_4.ComprMode = ComprModeType.ZLIB;
+            }
+            header_3_4.Size = 0xF1F2F3F4;
             using (MemoryStream mem = Write(header_3_4))
             {
                 Serialization.SEALHeader loaded = new Serialization.SEALHeader();

@@ -70,12 +70,15 @@ SEAL_C_FUNC Serialization_IsCompatibleVersion(uint8_t *headerptr, uint64_t size,
         return S_OK;
     }
 
-    Serialization::SEALHeader header;
-    memcpy(
-        reinterpret_cast<seal_byte *>(&header), reinterpret_cast<seal_byte *>(headerptr),
-        sizeof(Serialization::SEALHeader));
-    *result = Serialization::IsCompatibleVersion(header);
-    return S_OK;
+    try
+    {
+        Serialization::SEALHeader header;
+        Serialization::LoadHeader(
+            reinterpret_cast<const seal_byte *>(headerptr), sizeof(Serialization::SEALHeader), header, false);
+        *result = Serialization::IsCompatibleVersion(header);
+        return S_OK;
+    }
+    SEAL_C_CATCH_ALL
 }
 
 SEAL_C_FUNC Serialization_IsValidHeader(uint8_t *headerptr, uint64_t size, bool *result)
@@ -88,10 +91,13 @@ SEAL_C_FUNC Serialization_IsValidHeader(uint8_t *headerptr, uint64_t size, bool 
         return S_OK;
     }
 
-    Serialization::SEALHeader header;
-    memcpy(
-        reinterpret_cast<seal_byte *>(&header), reinterpret_cast<seal_byte *>(headerptr),
-        sizeof(Serialization::SEALHeader));
-    *result = Serialization::IsValidHeader(header);
-    return S_OK;
+    try
+    {
+        Serialization::SEALHeader header;
+        Serialization::LoadHeader(
+            reinterpret_cast<const seal_byte *>(headerptr), sizeof(Serialization::SEALHeader), header, false);
+        *result = Serialization::IsValidHeader(header);
+        return S_OK;
+    }
+    SEAL_C_CATCH_ALL
 }
