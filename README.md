@@ -102,7 +102,7 @@ The easiest way is to use a package manager to download, build, and install the 
 For example, [vcpkg](https://github.com/microsoft/vcpkg) works on most platforms and will be up-to-date with the latest release of Microsoft SEAL (C++17 or newer).
 On macOS you can also use [Homebrew](https://formulae.brew.sh/formula/seal).
 On FreeBSD you can use `pkg install seal` to install [security/seal](https://www.freshports.org/security/seal/).
-The .NET library is available as a multiplatform [NuGet package](https://www.nuget.org/packages/Microsoft.Research.SEALNet).
+An older version of the .NET library is available as a multiplatform [NuGet package](https://www.nuget.org/packages/Microsoft.Research.SEALNet).
 Finally, one can build Microsoft SEAL manually with a multiplatform CMake build system; see [Building Microsoft SEAL Manually](#building-microsoft-seal-manually) for details.
 
 ### Optional Dependencies
@@ -587,7 +587,6 @@ Do not follow the benchmarks as examples.
 ### Building .NET Components
 
 Microsoft SEAL provides a .NET library that wraps the functionality in Microsoft SEAL for use in .NET development.
-Using the existing [NuGet package](https://www.nuget.org/packages/Microsoft.Research.SEALNet) is highly recommended, unless development of Microsoft SEAL or building a custom NuGet package is intended.
 Prior to building .NET components, the C wrapper library SEAL_C must be built following [Building C++ Components](#building-c-components).
 The SEAL_C library is meant to be used only by the .NET library, not by end-users.
 
@@ -617,7 +616,7 @@ You can build your own NuGet package for Microsoft SEAL by following the instruc
 
 #### Building Your Own NuGet Package for Android and iOS
 
-Android and iOS .NET developers can use the standard multiplatform [NuGet package](https://www.nuget.org/packages/Microsoft.Research.SEALNet), but if this is for some reason not appropriate, it is possible to build your own custom NuGet package.
+Android and iOS .NET developers can build their own custom NuGet package.
 First, see [Building for Android and iOS](#building-for-android-and-ios) for building the native components.
 You can then use the multiplatform nuspec file that is prepared by CMake from [this template](dotnet/nuget/SEALNet-multi.nuspec.in).
 After configuring, the actual nuspec file will be located, e.g., in `build/dotnet/nuget/SEALNet-multi.nuspec`.

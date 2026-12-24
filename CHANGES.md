@@ -18,6 +18,7 @@
 - Fixed `Evaluator::multiply_plain` and `Evaluator::multiply_plain_inplace` to multiply by `-k` instead of `t - k`, where `t` is the plaintext modulus, when the plaintext has a single nonzero coefficient `t - k` that represents a negative number. This affected BFV, and BGV with ciphertexts transformed from NTT form, when every prime in the coefficient modulus is larger than `t`. It cost up to `log2(t)` bits of noise budget and could make the result decrypt incorrectly ([issue #772](https://github.com/microsoft/SEAL/issues/772)).
 - Fixed `CKKSEncoder::decode` to compute the absolute value of a negative coefficient exactly before converting it to `double`. Depending on the coefficient modulus, negative coefficients could lose precision, or become infinite near the largest finite `double` ([issue #773](https://github.com/microsoft/SEAL/issues/773)).
 - Fixed the .NET wrapper to throw exceptions for errors from the native library when it runs on Mono, the runtime that .NET 10 and earlier use by default for Android and iOS apps. On Mono these errors were ignored, so a function could fail without any indication.
+- Fixed the NuGet package created from a local build on an Arm-based computer, such as a Mac with Apple Silicon. By default, the native library was stored in the folder for x64, so programs that used the package failed with a `DllNotFoundException`. The commands in `dotnet/nuget/NUGET.md` also work again.
 - The serialization examples no longer require ZLIB or Zstandard.
 
 ## Version 4.7.3

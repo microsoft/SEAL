@@ -20,13 +20,12 @@
 
   <files>
     <file src="SEALNet.targets" target="buildTransitive/Microsoft.Research.SEALNet.targets" />
-    <file src="@NUGET_WINDOWS_SEAL_C_PATH@" target="runtimes/win-x64/native/" />
-    <file src="@NUGET_LINUX_SEAL_C_PATH@" target="runtimes/linux-x64/native/" />
-    <file src="@NUGET_MACOS_X64_SEAL_C_PATH@" target="runtimes/osx-x64/native/" />
-    <file src="@NUGET_MACOS_ARM64_SEAL_C_PATH@" target="runtimes/osx-arm64/native/" />
+    <file src="@NUGET_WINDOWS_SEAL_C_PATH@" target="runtimes/win/native/" />
+    <file src="@NUGET_LINUX_SEAL_C_PATH@" target="runtimes/linux/native/" />
+    <file src="@NUGET_MACOS_SEAL_C_PATH@" target="runtimes/osx/native/" />
     <file src="@CMAKE_RUNTIME_OUTPUT_DIRECTORY@/dotnet/$packconfig$/net10.0/SEALNet.dll" target="lib/net10.0/" />
     <file src="@CMAKE_RUNTIME_OUTPUT_DIRECTORY@/dotnet/$packconfig$/net10.0/SEALNet.xml" target="lib/net10.0/" />
-    <file src="../../../LICENSE" target="LICENSE" />
-    <file src="../../../NOTICE" target="/ThirdPartyNotices" />
+    <file src="@CMAKE_CURRENT_SOURCE_DIR@/LICENSE" target="LICENSE" />
+    <file src="@CMAKE_CURRENT_SOURCE_DIR@/NOTICE" target="/ThirdPartyNotices" />
   </files>
 </package>

@@ -743,8 +743,7 @@ configure_file(
 
 set(NUGET_WINDOWS_SEAL_C_PATH "")
 set(NUGET_LINUX_SEAL_C_PATH "")
-set(NUGET_MACOS_X64_SEAL_C_PATH "")
-set(NUGET_MACOS_ARM64_SEAL_C_PATH "")
+set(NUGET_MACOS_SEAL_C_PATH "")
 
 # Supporting local building of multi-platform NuGet package. For the NuGet
 # package we alway use a release build for the native library.
@@ -753,11 +752,7 @@ if(WIN32)
 elseif(UNIX AND NOT APPLE)
     set(NUGET_LINUX_SEAL_C_PATH ${CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE}/libsealc.so)
 elseif(APPLE)
-    if(CMAKE_OSX_ARCHITECTURES MATCHES "arm64")
-        set(NUGET_MACOS_ARM64_SEAL_C_PATH ${CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE}/libsealc.dylib)
-    else()
-        set(NUGET_MACOS_X64_SEAL_C_PATH ${CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE}/libsealc.dylib)
-    endif()
+    set(NUGET_MACOS_SEAL_C_PATH ${CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE}/libsealc.dylib)
 endif()
 
 # Create SEALNet.nuspec for a local NuGet pack from SEALNet.nuspec.in
