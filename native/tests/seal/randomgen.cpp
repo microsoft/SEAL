@@ -197,15 +197,24 @@ namespace sealtest
 
         prng_seed_type seed{ 1, 2, 3, 4, 5, 6, 7, 8 };
         array<uint64_t, 2> values;
-        Blake2xbPRNG(seed).generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
+        Blake2xbPRNG blake2xb_prng(seed);
+        blake2xb_prng.generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
         util::convert_little_endian(values.data(), values.size());
         ASSERT_EQ(values[0], uint64_t(0xd422ea4960718439));
         ASSERT_EQ(values[1], uint64_t(0x4c4c75b250de90f5));
 
-        Shake256PRNG(seed).generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
+        // The first output with a nonzero counter
+        blake2xb_prng.refresh();
+        ASSERT_EQ(blake2xb_prng.generate(), uint32_t(0x4a033a46));
+
+        Shake256PRNG shake256_prng(seed);
+        shake256_prng.generate(sizeof(values), reinterpret_cast<seal_byte *>(values.data()));
         util::convert_little_endian(values.data(), values.size());
         ASSERT_EQ(values[0], uint64_t(0xc4baafbd4eaf6924));
         ASSERT_EQ(values[1], uint64_t(0x1fc249f060cc053b));
+
+        shake256_prng.refresh();
+        ASSERT_EQ(shake256_prng.generate(), uint32_t(0xc3333c84));
     }
 
     TEST(RandomGenerator, RandomSeededRNG)

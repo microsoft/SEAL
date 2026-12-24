@@ -1,6 +1,13 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT license.
 
+#include "seal/ciphertext.h"
+#include "seal/context.h"
+#include "seal/encryptionparams.h"
+#include "seal/encryptor.h"
+#include "seal/keygenerator.h"
+#include "seal/plaintext.h"
+#include "seal/randomgen.h"
 #include "seal/serialization.h"
 #include "seal/util/bitpack.h"
 #include "seal/util/defines.h"
@@ -12,6 +19,8 @@
 #include <fstream>
 #include <functional>
 #include <limits>
+#include <memory>
+#include <numeric>
 #include <sstream>
 #include <streambuf>
 #include <string>
@@ -131,6 +140,50 @@ namespace sealtest
                     sizeof(Serialization::SEALHeader) + Serialization::ComprSizeEstimate(bytes.size(), compr_mode));
             }
         };
+
+        // Returns the low byte_count bytes of a value in little-endian byte order.
+        string le_bytes(uint64_t value, size_t byte_count = sizeof(uint64_t))
+        {
+            string bytes;
+            for (size_t i = 0; i < byte_count; i++)
+            {
+                bytes.push_back(static_cast<char>((value >> (8 * i)) & 0xFF));
+            }
+            return bytes;
+        }
+
+        // Returns the bytes of 64-bit values in little-endian byte order.
+        template <typename Values>
+        string le_bytes_of(const Values &values)
+        {
+            string bytes;
+            for (uint64_t value : values)
+            {
+                bytes += le_bytes(value);
+            }
+            return bytes;
+        }
+
+        // Returns the bytes of an uncompressed object with the given members.
+        string saved_object(const string &members, uint8_t version_major = 4, uint8_t version_minor = 0)
+        {
+            return le_bytes(0xA15E, 2) + le_bytes(16, 1) + le_bytes(version_major, 1) + le_bytes(version_minor, 1) +
+                   le_bytes(0, 3) + le_bytes(16 + members.size()) + members;
+        }
+
+        // Returns the bytes of an uncompressed object in the format of Microsoft SEAL 3.4.
+        string saved_object_3_4(const string &members)
+        {
+            return le_bytes(0xA15E, 2) + le_bytes(0, 2) + le_bytes(16 + members.size(), 4) + le_bytes(0) + members;
+        }
+
+        template <typename T>
+        string save_uncompressed(const T &object)
+        {
+            stringstream stream;
+            object.save(stream, compr_mode_type::none);
+            return stream.str();
+        }
 
         // Returns the bytes of the given SEALHeader as it is saved.
         string header_bytes(const Serialization::SEALHeader &header)
@@ -548,6 +601,101 @@ namespace sealtest
             ASSERT_EQ(0x00, loaded_header.reserved);
             ASSERT_EQ(256, loaded_header.size);
         }
+    }
+
+    TEST(SerializationTest, SavedByteOrder)
+    {
+        Serialization::SEALHeader header;
+        header.compr_mode = compr_mode_type::none;
+        header.reserved = 0x1234;
+        header.size = 0x0123456789ABCDEF;
+        string saved_header = header_bytes(header);
+        ASSERT_EQ(
+            le_bytes(0xA15E, 2) + le_bytes(16, 1) + le_bytes(4, 1) + le_bytes(0, 2) + le_bytes(0x1234, 2) +
+                le_bytes(0x0123456789ABCDEF),
+            saved_header);
+        Serialization::SEALHeader loaded_header;
+        Serialization::LoadHeader(
+            reinterpret_cast<const seal_byte *>(saved_header.data()), saved_header.size(), loaded_header);
+        ASSERT_EQ(header.reserved, loaded_header.reserved);
+        ASSERT_EQ(header.size, loaded_header.size);
+
+        prng_seed_type seed{ 1, 2, 3, 4, 5, 6, 7, 8 };
+        ASSERT_EQ(
+            saved_object(le_bytes(1, 1) + le_bytes_of(seed)),
+            save_uncompressed(UniformRandomGeneratorInfo(prng_type::blake2xb, seed)));
+
+        EncryptionParameters parms(scheme_type::bfv);
+        parms.set_poly_modulus_degree(16);
+        parms.set_coeff_modulus({ 65537, 786433 });
+        parms.set_plain_modulus(257);
+        parms.set_random_generator(make_shared<Blake2xbPRNGFactory>(seed));
+        ASSERT_EQ(
+            saved_object(
+                le_bytes(1, 1) + le_bytes(16) + le_bytes(2) + saved_object(le_bytes(65537)) +
+                saved_object(le_bytes(786433)) + saved_object(le_bytes(257))),
+            save_uncompressed(parms));
+
+        parms_id_type parms_id{ 0x11, 0x22, 0x33, 0x44 };
+        uint64_t bits_of_1_5 = 0x3FF8000000000000;
+        Plaintext plain("5x^1 + 7");
+        plain.parms_id() = parms_id;
+        plain.scale() = 1.5;
+        ASSERT_EQ(
+            saved_object(
+                le_bytes_of(parms_id) + le_bytes(2) + le_bytes(bits_of_1_5) +
+                saved_object(le_bytes(2) + le_bytes(7) + le_bytes(5))),
+            save_uncompressed(plain));
+
+        SEALContext context(parms, false, sec_level_type::none);
+        Ciphertext encrypted(context);
+        encrypted.resize(2);
+        vector<uint64_t> values(32);
+        iota(values.begin(), values.end(), 1);
+        copy(values.begin(), values.end(), encrypted.data());
+        encrypted.parms_id() = parms_id;
+        encrypted.scale() = 1.5;
+        encrypted.correction_factor() = 3;
+        ASSERT_EQ(
+            saved_object(
+                le_bytes_of(parms_id) + le_bytes(0, 1) + le_bytes(2) + le_bytes(16) + le_bytes(1) +
+                le_bytes(bits_of_1_5) + le_bytes(3) + saved_object(le_bytes(32) + le_bytes_of(values))),
+            save_uncompressed(encrypted));
+
+        // A seeded ciphertext ends with its seed: the first output of the generator set in the encryption parameters
+        string generated(prng_seed_byte_count, '\0');
+        Blake2xbPRNG(seed).generate(generated.size(), reinterpret_cast<seal_byte *>(&generated[0]));
+        KeyGenerator keygen(context);
+        string seeded = save_uncompressed(Encryptor(context, keygen.secret_key()).encrypt_zero_symmetric());
+        ASSERT_EQ(generated, seeded.substr(seeded.size() - generated.size()));
+    }
+
+    TEST(SerializationTest, LoadLegacySeededCiphertext)
+    {
+        EncryptionParameters parms(scheme_type::bfv);
+        parms.set_poly_modulus_degree(8);
+        parms.set_coeff_modulus({ 786433, 65537 });
+        parms.set_plain_modulus(257);
+        SEALContext context(parms, false, sec_level_type::none);
+
+        // Microsoft SEAL 3.4 and 3.5 save the seed without a header
+        uint64_t bits_of_1 = 0x3FF0000000000000;
+        string metadata = le_bytes_of(context.first_parms_id()) + le_bytes(0, 1) + le_bytes(2) + le_bytes(8) +
+                          le_bytes(1) + le_bytes(bits_of_1);
+        string data = le_bytes(8) + string(8 * sizeof(uint64_t), '\0');
+        string seed = le_bytes_of(prng_seed_type{ 1, 2, 3, 4, 5, 6, 7, 8 });
+        Ciphertext encrypted;
+
+        // The expected values were generated from this seed with Microsoft SEAL 3.4.5 and 3.5.9
+        stringstream stream_3_4(saved_object_3_4(metadata + saved_object_3_4(data) + seed));
+        encrypted.load(context, stream_3_4);
+        vector<uint64_t> expected_3_4{ 487726, 429891, 779170, 739273, 13789, 539066, 207920, 596407 };
+        ASSERT_TRUE(equal(expected_3_4.begin(), expected_3_4.end(), encrypted.data(1)));
+
+        stringstream stream_3_5(saved_object(metadata + saved_object(data, 3, 5) + seed, 3, 5));
+        encrypted.load(context, stream_3_5);
+        vector<uint64_t> expected_3_5{ 189020, 73349, 771907, 692114, 27578, 291699, 415840, 406381 };
+        ASSERT_TRUE(equal(expected_3_5.begin(), expected_3_5.end(), encrypted.data(1)));
     }
 
     TEST(SerializationTest, SaveFormatVersion)
