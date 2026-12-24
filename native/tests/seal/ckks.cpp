@@ -409,6 +409,31 @@ namespace sealtest
         }
     }
 
+    TEST(CKKSEncoderTest, CKKSEncoderDecodeNegativeTest)
+    {
+        // The product of the first two primes is 2^64 + 1, and the last one is the special prime
+        EncryptionParameters parms(scheme_type::ckks);
+        parms.set_poly_modulus_degree(64);
+        parms.set_coeff_modulus({ 274177, 67280421310721, CoeffModulus::Create(64, { 30 })[0] });
+        SEALContext context(parms, false, sec_level_type::none);
+        CKKSEncoder encoder(context);
+
+        // Values and scales; the last value is within a factor of four of the largest finite double
+        pair<double, double> cases[]{ { -5.0, 1.0 }, { -1000.0, 1.0 }, { -ldexp(1.0, 1022), ldexp(1.0, -960) } };
+
+        Plaintext plain;
+        vector<complex<double>> result;
+        for (const auto &value_scale : cases)
+        {
+            encoder.encode(value_scale.first, context.first_parms_id(), value_scale.second, plain);
+            encoder.decode(plain, result);
+            for (size_t i = 0; i < encoder.slot_count(); i++)
+            {
+                ASSERT_TRUE(abs(result[i] / value_scale.first - 1.0) < 1e-9);
+            }
+        }
+    }
+
     TEST(CKKSEncoderTest, CKKSEncoderEncodeSingleDecodeTest)
     {
         EncryptionParameters parms(scheme_type::ckks);

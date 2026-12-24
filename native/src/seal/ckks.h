@@ -9,6 +9,7 @@
 #include "seal/util/croots.h"
 #include "seal/util/defines.h"
 #include "seal/util/dwthandler.h"
+#include "seal/util/uintarith.h"
 #include "seal/util/uintarithsmallmod.h"
 #include "seal/util/uintcore.h"
 #include <cmath>
@@ -745,34 +746,22 @@ namespace seal
             auto res(util::allocate<std::complex<double>>(coeff_count, pool));
             for (std::size_t i = 0; i < coeff_count; i++)
             {
-                res[i] = 0.0;
-                if (util::is_greater_than_or_equal_uint(
-                        plain_copy.get() + (i * coeff_modulus_size), upper_half_threshold, coeff_modulus_size))
+                std::uint64_t *coeff = plain_copy.get() + (i * coeff_modulus_size);
+
+                // Replace a negative coefficient with its absolute value; the sign is applied to the final result
+                bool is_negative = util::is_greater_than_or_equal_uint(coeff, upper_half_threshold, coeff_modulus_size);
+                if (is_negative)
                 {
-                    double scaled_two_pow_64 = inv_scale;
-                    for (std::size_t j = 0; j < coeff_modulus_size; j++, scaled_two_pow_64 *= two_pow_64)
-                    {
-                        if (plain_copy[i * coeff_modulus_size + j] > decryption_modulus[j])
-                        {
-                            auto diff = plain_copy[i * coeff_modulus_size + j] - decryption_modulus[j];
-                            res[i] += diff ? static_cast<double>(diff) * scaled_two_pow_64 : 0.0;
-                        }
-                        else
-                        {
-                            auto diff = decryption_modulus[j] - plain_copy[i * coeff_modulus_size + j];
-                            res[i] -= diff ? static_cast<double>(diff) * scaled_two_pow_64 : 0.0;
-                        }
-                    }
+                    util::sub_uint(decryption_modulus, coeff, coeff_modulus_size, coeff);
                 }
-                else
+
+                double abs_value = 0.0;
+                double scaled_two_pow_64 = inv_scale;
+                for (std::size_t j = 0; j < coeff_modulus_size; j++, scaled_two_pow_64 *= two_pow_64)
                 {
-                    double scaled_two_pow_64 = inv_scale;
-                    for (std::size_t j = 0; j < coeff_modulus_size; j++, scaled_two_pow_64 *= two_pow_64)
-                    {
-                        auto curr_coeff = plain_copy[i * coeff_modulus_size + j];
-                        res[i] += curr_coeff ? static_cast<double>(curr_coeff) * scaled_two_pow_64 : 0.0;
-                    }
+                    abs_value += coeff[j] ? static_cast<double>(coeff[j]) * scaled_two_pow_64 : 0.0;
                 }
+                res[i] = is_negative ? -abs_value : abs_value;
 
                 // Scaling instead incorporated above; this can help in cases
                 // where otherwise pow(two_pow_64, j) would overflow due to very

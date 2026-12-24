@@ -16,6 +16,7 @@
 - Loading Zstandard-compressed data no longer accepts the obsolete Zstandard formats v0.5 through v0.7, which Microsoft SEAL never wrote. The bundled Zstandard is built without support for them.
 - Microsoft SEAL now supports big-endian platforms ([PR #770](https://github.com/microsoft/SEAL/pull/770)). Data is saved in little-endian byte order on every platform, so the serialization format is unchanged, and data saved on a big-endian platform can be loaded on a little-endian one, and vice versa. Hashes of encryption parameters (`parms_id`) and the output of the seeded random number generators are also the same on both.
 - Fixed `Evaluator::multiply_plain` and `Evaluator::multiply_plain_inplace` to multiply by `-k` instead of `t - k`, where `t` is the plaintext modulus, when the plaintext has a single nonzero coefficient `t - k` that represents a negative number. This affected BFV, and BGV with ciphertexts transformed from NTT form, when every prime in the coefficient modulus is larger than `t`. It cost up to `log2(t)` bits of noise budget and could make the result decrypt incorrectly ([issue #772](https://github.com/microsoft/SEAL/issues/772)).
+- Fixed `CKKSEncoder::decode` to compute the absolute value of a negative coefficient exactly before converting it to `double`. Depending on the coefficient modulus, negative coefficients could lose precision, or become infinite near the largest finite `double` ([issue #773](https://github.com/microsoft/SEAL/issues/773)).
 - The serialization examples no longer require ZLIB or Zstandard.
 
 ## Version 4.7.3
