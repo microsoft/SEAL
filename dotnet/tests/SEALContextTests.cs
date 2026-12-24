@@ -5,6 +5,7 @@ using Microsoft.Research.SEAL;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -74,8 +75,8 @@ namespace SEALNetTest
             };
             foreach (string methodName in methodNames)
             {
-                MethodInfo method = nativeMethods.GetMethod(
-                    methodName, BindingFlags.NonPublic | BindingFlags.Static);
+                MethodInfo method = nativeMethods.GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
+                    .SingleOrDefault(m => m.GetCustomAttribute<DllImportAttribute>()?.EntryPoint == methodName);
                 Assert.IsNotNull(method);
                 ParameterInfo[] parameters = method.GetParameters();
                 Assert.AreEqual(typeof(StringBuilder), parameters[1].ParameterType);
