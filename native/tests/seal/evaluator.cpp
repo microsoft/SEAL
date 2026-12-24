@@ -8433,6 +8433,71 @@ namespace sealtest
         }
     }
 
+    TEST(EvaluatorTest, MultiplyPlainNegativeMonomial)
+    {
+        // Multiplying by a negative monomial gives the same ciphertext in coefficient form as in NTT form
+        for (scheme_type scheme : { scheme_type::bfv, scheme_type::bgv })
+        {
+            // Only the first level has a prime smaller than the plain modulus; lower levels use the fast plain lift
+            const size_t n = 128;
+            EncryptionParameters parms(scheme);
+            parms.set_poly_modulus_degree(n);
+            parms.set_coeff_modulus(CoeffModulus::Create(n, { 60, 60, 25, 60 }));
+            parms.set_plain_modulus(PlainModulus::Batching(n, 30));
+            SEALContext context(parms, true, sec_level_type::none);
+            ASSERT_TRUE(context.parameters_set());
+
+            KeyGenerator keygen(context);
+            PublicKey pk;
+            keygen.create_public_key(pk);
+            Encryptor encryptor(context, pk);
+            Evaluator evaluator(context);
+
+            Ciphertext fresh;
+            encryptor.encrypt(Plaintext("1x^3 + 2x^1 + 3"), fresh);
+
+            for (auto context_data = context.first_context_data(); context_data;
+                 context_data = context_data->next_context_data())
+            {
+                bool first_level = context_data == context.first_context_data();
+                ASSERT_EQ(!first_level, context_data->qualifiers().using_fast_plain_lift);
+
+                Ciphertext encrypted;
+                evaluator.mod_switch_to(fresh, context_data->parms_id(), encrypted);
+                if (encrypted.is_ntt_form())
+                {
+                    evaluator.transform_from_ntt_inplace(encrypted);
+                }
+                Ciphertext encrypted_ntt;
+                evaluator.transform_to_ntt(encrypted, encrypted_ntt);
+
+                // The negative coefficients of largest and smallest absolute value
+                for (uint64_t coeff : { context_data->plain_upper_half_threshold(), parms.plain_modulus().value() - 1 })
+                {
+                    for (size_t exponent : { size_t(0), size_t(5) })
+                    {
+                        Plaintext plain(exponent + 1);
+                        plain[exponent] = coeff;
+                        Plaintext plain_ntt;
+                        evaluator.transform_to_ntt(plain, encrypted_ntt.parms_id(), plain_ntt);
+
+                        Ciphertext expected;
+                        evaluator.multiply_plain(encrypted_ntt, plain_ntt, expected);
+                        evaluator.transform_from_ntt_inplace(expected);
+
+                        Ciphertext result;
+                        evaluator.multiply_plain(encrypted, plain, result);
+                        ASSERT_EQ(expected.dyn_array().size(), result.dyn_array().size());
+                        ASSERT_TRUE(
+                            equal(expected.data(), expected.data() + expected.dyn_array().size(), result.data()))
+                            << "level " << context_data->chain_index() << ", coefficient " << coeff << ", exponent "
+                            << exponent;
+                    }
+                }
+            }
+        }
+    }
+
     TEST(EvaluatorTest, PlainOperationsWithLargePlainModulus)
     {
         // With a plain modulus larger than a coefficient modulus prime, lifting a plaintext coefficient to the

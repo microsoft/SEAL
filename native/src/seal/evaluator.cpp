@@ -2093,28 +2093,29 @@ namespace seal
 
             if (plain[mono_exponent] >= plain_upper_half_threshold)
             {
+                // Allocate temporary space for a single RNS coefficient
+                SEAL_ALLOCATE_GET_COEFF_ITER(temp, coeff_modulus_size, pool);
+
+                // The monomial represents a negative number, so we add plain_upper_half_increment (i.e., q-t) to it and
+                // then do an RNS multiplication.
                 if (!context_data.qualifiers().using_fast_plain_lift)
                 {
-                    // Allocate temporary space for a single RNS coefficient
-                    SEAL_ALLOCATE_GET_COEFF_ITER(temp, coeff_modulus_size, pool);
-
-                    // We need to adjust the monomial modulo each coeff_modulus prime separately when the coeff_modulus
-                    // primes may be larger than the plain_modulus. We add plain_upper_half_increment (i.e., q-t) to
-                    // the monomial to ensure it is smaller than coeff_modulus and then do an RNS multiplication. Note
-                    // that in this case plain_upper_half_increment contains a multi-precision integer, so after the
-                    // addition we decompose the multi-precision integer into RNS components, and then multiply.
+                    // Note that in this case plain_upper_half_increment contains a multi-precision integer, so after
+                    // the addition we decompose the multi-precision integer into RNS components.
                     add_uint(plain_upper_half_increment, coeff_modulus_size, plain[mono_exponent], temp);
                     context_data.rns_tool()->base_q()->decompose(temp, pool);
-                    negacyclic_multiply_poly_mono_coeffmod(
-                        encrypted, encrypted_size, temp, mono_exponent, coeff_modulus, encrypted, pool);
                 }
                 else
                 {
-                    // Every coeff_modulus prime is larger than plain_modulus, so there is no need to adjust the
-                    // monomial. Instead, just do an RNS multiplication.
-                    negacyclic_multiply_poly_mono_coeffmod(
-                        encrypted, encrypted_size, plain[mono_exponent], mono_exponent, coeff_modulus, encrypted, pool);
+                    // Note that in this case plain_upper_half_increment holds its value in RNS form modulo the
+                    // coeff_modulus primes.
+                    SEAL_ITERATE(iter(temp, plain_upper_half_increment), coeff_modulus_size, [&](auto I) {
+                        get<0>(I) = plain[mono_exponent] + get<1>(I);
+                    });
                 }
+
+                negacyclic_multiply_poly_mono_coeffmod(
+                    encrypted, encrypted_size, temp, mono_exponent, coeff_modulus, encrypted, pool);
             }
             else
             {
