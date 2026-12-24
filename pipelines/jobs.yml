@@ -72,6 +72,14 @@ jobs:
         ${{ if eq(parameters.debug, 'false') }}:
           configuration: 'Release'
 
+- ${{ if eq(parameters.name, 'LinuxS390x') }}:
+  - job: LinuxS390x
+    displayName: Linux s390x
+    pool:
+      vmImage: 'ubuntu-latest'
+    steps:
+    - template: linux-s390x.yml
+
 - ${{ if eq(parameters.name, 'Linux') }}:
   - job: ${{ parameters.name }}
     displayName: ${{ parameters.name }}

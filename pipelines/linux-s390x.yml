@@ -1,0 +1,47 @@
+steps:
+# s390x is big-endian, unlike every other platform that these pipelines build for. This job
+# guards the conversions to and from little-endian byte order in saved data and hashes. It
+# cross-compiles SEAL and runs the tests in QEMU, always in Release mode, because the
+# AddressSanitizer that the tests use in Debug mode doesn't run in QEMU. It builds and tests
+# only, and publishes no artifacts, so it stays out of the NuGet job's dependencies.
+- script: |
+      set -e
+      sudo apt-get update
+      sudo apt-get install -y g++-s390x-linux-gnu qemu-user
+  displayName: 'Install the s390x compiler and QEMU'
+
+- task: CMake@1
+  displayName: 'Configure SEAL (s390x)'
+  inputs:
+    workingDirectory: '$(Build.SourcesDirectory)'
+    cmakeArgs: >
+      -S .
+      -B build-s390x
+      -DCMAKE_SYSTEM_NAME=Linux
+      -DCMAKE_SYSTEM_PROCESSOR=s390x
+      -DCMAKE_C_COMPILER=s390x-linux-gnu-gcc
+      -DCMAKE_CXX_COMPILER=s390x-linux-gnu-g++
+      -DCMAKE_CROSSCOMPILING_EMULATOR=qemu-s390x
+      -DCMAKE_BUILD_TYPE=Release
+      -DSEAL_BUILD_TESTS=ON
+      -DSEAL_BUILD_SEAL_C=ON
+      -DSEAL_SECURE_COMPILE_OPTIONS=ON
+      -DSEAL_USE_ZLIB=ON
+      -DSEAL_USE_ZSTD=ON
+  env:
+    QEMU_LD_PREFIX: /usr/s390x-linux-gnu
+
+- script: |
+      set -e
+      cd $BUILD_SOURCESDIRECTORY
+      cmake --build build-s390x --config Release -- -j`nproc`
+  displayName: 'Build SEAL (s390x)'
+
+- script: |
+      set -e
+      cd $BUILD_SOURCESDIRECTORY
+      qemu-s390x ./build-s390x/bin/sealtest
+      qemu-s390x ./build-s390x/bin/sealctest
+  displayName: 'Run unit tests (s390x)'
+  env:
+    QEMU_LD_PREFIX: /usr/s390x-linux-gnu

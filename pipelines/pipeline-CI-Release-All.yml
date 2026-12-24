@@ -44,6 +44,10 @@ stages:
     - template: jobs.yml
       parameters:
         debug: false
+        name: LinuxS390x
+    - template: jobs.yml
+      parameters:
+        debug: false
         name: Linux
     - template: jobs.yml
       parameters:
