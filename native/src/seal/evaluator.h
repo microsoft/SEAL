@@ -836,7 +836,7 @@ namespace seal
         @param[in] plain The plaintext to multiply
         @param[in] pool The MemoryPoolHandle pointing to a valid memory pool
         @throws std::invalid_argument if encrypted or plain is not valid for the encryption parameters
-        @throws std::invalid_argument if encrypted and plain are in different NTT forms
+        @throws std::invalid_argument if plain is in NTT form and at a different level than encrypted
         @throws std::invalid_argument if the output scale is too large for the encryption parameters
         @throws std::invalid_argument if pool is uninitialized
         @throws std::logic_error if result ciphertext is transparent
@@ -861,7 +861,7 @@ namespace seal
         @param[out] destination The ciphertext to overwrite with the multiplication result
         @param[in] pool The MemoryPoolHandle pointing to a valid memory pool
         @throws std::invalid_argument if encrypted or plain is not valid for the encryption parameters
-        @throws std::invalid_argument if encrypted and plain are in different NTT forms
+        @throws std::invalid_argument if plain is in NTT form and at a different level than encrypted
         @throws std::invalid_argument if the output scale is too large for the encryption parameters
         @throws std::invalid_argument if pool is uninitialized
         @throws std::logic_error if result ciphertext is transparent

@@ -1071,7 +1071,8 @@ namespace Microsoft.Research.SEAL
         /// <exception cref="ArgumentNullException">if encrypted or plain is null.</exception>
         /// <exception cref="ArgumentException">if encrypted or plain is not valid for the encryption
         /// parameters</exception>
-        /// <exception cref="ArgumentException">if encrypted and plain are in different NTT forms</exception>
+        /// <exception cref="ArgumentException">if plain is in NTT form and at a different level than
+        /// encrypted</exception>
         /// <exception cref="ArgumentException">if the output scale is too large for the encryption
         /// parameters</exception>
         /// <exception cref="ArgumentException">if pool is uninitialized</exception>
@@ -1102,7 +1103,8 @@ namespace Microsoft.Research.SEAL
         /// <exception cref="ArgumentNullException">if encrypted, plain, or destination is null</exception>
         /// <exception cref="ArgumentException">if encrypted or plain is not valid for the encryption
         /// parameters</exception>
-        /// <exception cref="ArgumentException">if encrypted and plain are in different NTT forms</exception>
+        /// <exception cref="ArgumentException">if plain is in NTT form and at a different level than
+        /// encrypted</exception>
         /// <exception cref="ArgumentException">if the output scale is too large for the encryption
         /// parameters</exception>
         /// <exception cref="ArgumentException">if pool is uninitialized</exception>

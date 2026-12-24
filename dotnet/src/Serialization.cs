@@ -220,8 +220,6 @@ namespace Microsoft.Research.SEAL
         /// upgrade to the current SEALHeader version</param>
         /// <exception cref="ArgumentNullException">if header or stream is null</exception>
         /// <exception cref="ArgumentException">if the stream is closed or does not support reading</exception>
-        /// <exception cref="InvalidOperationException">if the loaded data is not a valid SEALHeader or if the loaded
-        /// compression mode is not supported</exception>
         /// <exception cref="EndOfStreamException">if the stream ended unexpectedly</exception>
         /// <exception cref="IOException">if I/O operations failed</exception>
         public static void LoadHeader(Stream stream, SEALHeader header, bool tryUpgradeIfInvalid = true)
