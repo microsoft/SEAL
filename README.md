@@ -8,7 +8,7 @@ Microsoft SEAL is an easy-to-use open-source ([MIT licensed](LICENSE)) homomorph
 Microsoft SEAL is written in modern standard C++ and is easy to compile and run in many different environments.
 For more information about the Microsoft SEAL project, see [sealcrypto.org](https://www.microsoft.com/en-us/research/project/microsoft-seal).
 
-This document pertains to Microsoft SEAL version 4.7.
+This document pertains to Microsoft SEAL version 4.8.
 Users of previous versions of the library should look at the [list of changes](CHANGES.md).
 
 ## Contents
@@ -89,7 +89,7 @@ It is not always easy or straightforward to translate an unencrypted computation
 Microsoft SEAL itself has a steep learning curve and requires the user to understand many homomorphic encryption specific concepts, even though in the end the API is not too complicated.
 Even if a user is able to program and run a specific computation using Microsoft SEAL, the difference between efficient and inefficient implementations can be several orders of magnitude, and it can be hard for new users to know how to improve the performance of their computation.
 
-Microsoft SEAL comes with two different homomorphic encryption schemes with very different properties.
+Microsoft SEAL comes with three different homomorphic encryption schemes with very different properties.
 The BFV and BGV schemes allow modular arithmetic to be performed on encrypted integers.
 The CKKS scheme allows additions and multiplications on encrypted real or complex numbers, but yields only approximate results.
 In applications such as summing up encrypted real numbers, evaluating machine learning models on encrypted data, or computing distances of encrypted locations CKKS is going to be by far the best choice.
@@ -586,7 +586,7 @@ Do not follow the benchmarks as examples.
 
 ### Building .NET Components
 
-Microsoft SEAL provides a .NET Standard library that wraps the functionality in Microsoft SEAL for use in .NET development.
+Microsoft SEAL provides a .NET library that wraps the functionality in Microsoft SEAL for use in .NET development.
 Using the existing [NuGet package](https://www.nuget.org/packages/Microsoft.Research.SEALNet) is highly recommended, unless development of Microsoft SEAL or building a custom NuGet package is intended.
 Prior to building .NET components, the C wrapper library SEAL_C must be built following [Building C++ Components](#building-c-components).
 The SEAL_C library is meant to be used only by the .NET library, not by end-users.
@@ -603,13 +603,13 @@ Run the following scripts to build each project:
 ```PowerShell
 dotnet build build/dotnet/src --configuration <Debug|Release> # Build .NET wrapper library
 dotnet test build/dotnet/tests # Build and run .NET unit tests
-dotnet run -p build/dotnet/examples # Build and run .NET examples
+dotnet run --project build/dotnet/examples # Build and run .NET examples
 ```
 
 You can use `--configuration <Debug|Release>` to run `Debug` or `Release` examples and unit tests.
 You can use `--verbosity detailed` to print the list of unit tests that are being run.
 
-On Windows, you can also use the Microsoft Visual Studio 2022 solution file, for example, `out/build/x64-Debug/dotnet/SEALNet.sln` to build all three projects.
+On Windows, you can also build all three projects in Microsoft Visual Studio 2026 or later with the solution file, for example, `out/build/x64-Debug/dotnet/SEALNet.sln`.
 
 #### Building Your Own NuGet Package for Windows, Linux, and macOS
 
