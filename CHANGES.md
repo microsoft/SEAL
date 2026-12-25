@@ -20,6 +20,7 @@
 - Fixed the .NET wrapper to throw exceptions for errors from the native library when it runs on Mono, the runtime that .NET 10 and earlier use by default for Android and iOS apps. On Mono these errors were ignored, so a function could fail without any indication.
 - Fixed the NuGet package created from a local build on an Arm-based computer, such as a Mac with Apple Silicon. By default, the native library was stored in the folder for x64, so programs that used the package failed with a `DllNotFoundException`. The commands in `dotnet/nuget/NUGET.md` also work again.
 - The serialization examples no longer require ZLIB or Zstandard.
+- Fixed the thread-safe memory pool, which Microsoft SEAL uses by default, to release its lock when an allocation fails with `std::bad_alloc`. Before, the program hung at the next allocation or release of a pool item of the same size, such as the destruction of any `Plaintext` or `Ciphertext`, instead of reporting `std::bad_alloc` to the caller.
 
 ## Version 4.7.3
 
