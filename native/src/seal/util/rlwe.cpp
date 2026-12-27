@@ -156,7 +156,9 @@ namespace seal
                     uint64_t rand;
                     do
                     {
-                        rand = (static_cast<uint64_t>(engine()) << 31) | (static_cast<uint64_t>(engine()) >> 1);
+                        // Use two statements so that the high bits are drawn first
+                        rand = static_cast<uint64_t>(engine()) << 31;
+                        rand |= static_cast<uint64_t>(engine()) >> 1;
                     } while (rand >= max_multiple);
                     destination[i + j * coeff_count] = barrett_reduce_64(rand, modulus);
                 }
@@ -184,7 +186,9 @@ namespace seal
                     uint64_t rand;
                     do
                     {
-                        rand = (static_cast<uint64_t>(engine()) << 32) | static_cast<uint64_t>(engine());
+                        // Use two statements so that the high bits are drawn first
+                        rand = static_cast<uint64_t>(engine()) << 32;
+                        rand |= static_cast<uint64_t>(engine());
                     } while (rand >= max_multiple);
                     destination[i + j * coeff_count] = barrett_reduce_64(rand, modulus);
                 }
