@@ -349,7 +349,7 @@ namespace seal
                 throw invalid_argument("degree must be a power of two and at least two");
             }
 #endif
-            // The multiplicative group is cyclic with modulus-1 elements only if modulus is prime
+            // The search needs the multiplicative group to be cyclic of order modulus - 1, so modulus must be prime
             if (!modulus.is_prime())
             {
                 return false;
