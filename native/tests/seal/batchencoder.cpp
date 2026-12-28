@@ -145,4 +145,25 @@ namespace sealtest
         ASSERT_THROW(
             batch_encoder.encode(vector<int64_t>{ (numeric_limits<int64_t>::min)() }, plain), invalid_argument);
     }
+
+    TEST(BatchEncoderTest, CompositePlainModulus)
+    {
+        for (scheme_type scheme : { scheme_type::bfv, scheme_type::bgv })
+        {
+            // Each of the two factors supports batching
+            EncryptionParameters parms(scheme);
+            parms.set_poly_modulus_degree(64);
+            parms.set_coeff_modulus(CoeffModulus::Create(64, { 60, 60, 60 }));
+            parms.set_plain_modulus(7297 * 14593);
+
+            SEALContext context(parms, true, sec_level_type::none);
+            ASSERT_TRUE(context.parameters_set());
+            for (auto context_data = context.key_context_data(); context_data;
+                 context_data = context_data->next_context_data())
+            {
+                ASSERT_FALSE(context_data->qualifiers().using_batching);
+            }
+            ASSERT_THROW(BatchEncoder batch_encoder(context), invalid_argument);
+        }
+    }
 } // namespace sealtest

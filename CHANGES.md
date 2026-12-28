@@ -9,6 +9,7 @@
 - The bundled BLAKE2 and SHA-3 functions now have the prefix `seal_`, such as `seal_blake2b` and `seal_shake256`, so that they no longer conflict with other implementations of these functions in the same program. Their headers `blake2.h`, `blake2-impl.h`, and `fips202.h` are no longer installed. The functions compute the same results.
 - The pkg-config files no longer add `-std=c++17` to the compiler flags ([PR #769](https://github.com/microsoft/SEAL/pull/769)). Code that uses a C++17 build of Microsoft SEAL must select C++17 or newer itself; compiling it as an older C++ version now fails with a clear error message, except with MSVC, where the headers adapt to the language version.
 - `Serialization.SEALHeader` in .NET now defaults to `ComprModeType.None`, as in C++.
+- Batching now requires a prime `plain_modulus`, as the documentation of `BatchEncoder` already said. For some composite values, `using_batching` was `true` or `false` at random, and data encoded with one `SEALContext` was decoded incorrectly with another one that had the same encryption parameters. Now `using_batching` is always `false` for a composite `plain_modulus`, and creating a `BatchEncoder` throws `std::invalid_argument` ([issue #774](https://github.com/microsoft/SEAL/issues/774)).
 
 ### Other Changes
 

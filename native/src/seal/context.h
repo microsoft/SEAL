@@ -170,7 +170,7 @@ namespace seal
 
         /**
         Tells whether batching is supported by the encryption parameters. If the
-        plaintext modulus is congruent to 1 modulo 2N, where X^N+1 is the polynomial
+        plaintext modulus is a prime congruent to 1 modulo 2N, where X^N+1 is the polynomial
         modulus and N is a power of two, then it is possible to use the BatchEncoder
         class to view plaintext elements as 2-by-(N/2) matrices of integers modulo
         the plaintext modulus. This is called batching, and allows the user to

@@ -187,6 +187,10 @@ namespace sealtest
             corrects = { 984839708, 273658408, 249725733, 960907033 };
             ASSERT_TRUE(try_primitive_root(8, mod, result));
             ASSERT_TRUE(find(corrects.begin(), corrects.end(), result) != corrects.end());
+
+            // The squares of 13 and 38 are both -1 modulo 5 * 17, but neither is a power of the other
+            mod = 5 * 17;
+            ASSERT_FALSE(try_primitive_root(4, mod, result));
         }
 
         TEST(NumberTheory, IsPrimitiveRootMod)

@@ -349,6 +349,12 @@ namespace seal
                 throw invalid_argument("degree must be a power of two and at least two");
             }
 #endif
+            // The multiplicative group is cyclic with modulus-1 elements only if modulus is prime
+            if (!modulus.is_prime())
+            {
+                return false;
+            }
+
             // We need to divide modulus-1 by degree to get the size of the quotient group
             uint64_t size_entire_group = modulus.value() - 1;
 

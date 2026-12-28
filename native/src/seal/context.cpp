@@ -301,7 +301,7 @@ namespace seal
                 return context_data;
             }
 
-            // Can we use batching? (NTT with plain_modulus)
+            // Can we use batching? (NTT with plain_modulus, which must be prime)
             context_data.qualifiers_.using_batching = true;
             try
             {
