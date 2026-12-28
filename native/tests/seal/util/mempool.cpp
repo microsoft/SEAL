@@ -8,9 +8,18 @@
 #include "seal/util/pointer.h"
 #include "seal/util/uintcore.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <fstream>
+#include <future>
 #include <memory>
+#include <new>
+#include <thread>
 #include <vector>
+#if defined(__linux__)
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
 #include "gtest/gtest.h"
 
 using namespace seal;
@@ -562,6 +571,78 @@ namespace sealtest
             auto ptr = allocate(bytes.begin(), bytes.size(), pool);
             ASSERT_TRUE(equal(bytes.begin(), bytes.end(), ptr.get()));
         }
+
+#if defined(__linux__) && !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)
+#if defined(__has_feature)
+#if !__has_feature(address_sanitizer) && !__has_feature(thread_sanitizer) && !__has_feature(memory_sanitizer)
+#define SEAL_TEST_ADDRESS_SPACE_LIMIT
+#endif
+#else
+#define SEAL_TEST_ADDRESS_SPACE_LIMIT
+#endif
+#endif
+
+#ifdef SEAL_TEST_ADDRESS_SPACE_LIMIT
+        TEST(MemoryPoolTests, GetAfterAllocationFailureMT)
+        {
+            // An allocation that fails inside MemoryPoolHeadMT::get must not leave the spinlock of the head locked.
+            const size_t item_byte_count = size_t(64) << 20;
+            auto head = make_unique<MemoryPoolHeadMT>(item_byte_count);
+
+            // The first item is taken from the initial allocation; the next one needs a new allocation of two items.
+            MemoryPoolItem *first = head->get();
+            ASSERT_NE(nullptr, first);
+
+            // Limit the address space to what is in use now, so that the new allocation fails.
+            size_t used_pages = 0;
+            {
+                ifstream statm("/proc/self/statm");
+                statm >> used_pages;
+            }
+            ASSERT_GT(used_pages, size_t(0));
+            rlimit old_limit;
+            ASSERT_EQ(0, getrlimit(RLIMIT_AS, &old_limit));
+            rlimit new_limit = old_limit;
+            new_limit.rlim_cur = static_cast<rlim_t>(used_pages) * static_cast<rlim_t>(sysconf(_SC_PAGESIZE));
+            if (new_limit.rlim_cur >= old_limit.rlim_cur)
+            {
+                GTEST_SKIP() << "Address space limit cannot be lowered";
+            }
+            ASSERT_EQ(0, setrlimit(RLIMIT_AS, &new_limit));
+            bool bad_alloc_thrown = false;
+            try
+            {
+                head->get();
+            }
+            catch (const bad_alloc &)
+            {
+                bad_alloc_thrown = true;
+            }
+            ASSERT_EQ(0, setrlimit(RLIMIT_AS, &old_limit));
+            if (!bad_alloc_thrown)
+            {
+                GTEST_SKIP() << "The allocation did not fail under the address space limit";
+            }
+
+            // The head must still be usable. If the lock was left behind, add() and get() spin forever, so call
+            // them from a thread that can be abandoned.
+            auto done = make_shared<promise<void>>();
+            future<void> done_future = done->get_future();
+            MemoryPoolHeadMT *head_ptr = head.get();
+            thread([head_ptr, first, done]() {
+                head_ptr->add(first);
+                MemoryPoolItem *item = head_ptr->get();
+                head_ptr->add(item);
+                done->set_value();
+            }).detach();
+            if (done_future.wait_for(chrono::seconds(10)) != future_status::ready)
+            {
+                // Leak the head: the abandoned thread still spins on it.
+                static_cast<void>(head.release());
+                FAIL() << "MemoryPoolHeadMT is locked after a failed allocation";
+            }
+        }
+#endif
 
         TEST(MemoryPoolTests, SealMallocFreeRoundTrip)
         {
