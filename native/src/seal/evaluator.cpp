@@ -52,7 +52,8 @@ namespace seal
         Returns (f, e1, e2) such that
         (1) e1 * factor1 = e2 * factor2 = f mod p;
         (2) gcd(e1, p) = 1 and gcd(e2, p) = 1;
-        (3) abs(e1_bal) + abs(e2_bal) is minimal, where e1_bal and e2_bal represent e1 and e2 in (-p/2, p/2].
+        (3) abs(e1_bal) + abs(e2_bal) is minimal if p is prime, and usually minimal otherwise, where e1_bal and e2_bal
+            represent e1 and e2 in (-p/2, p/2].
         The returned e1 and e2 are in [0, p); apply them with multiply_poly_scalar_balanced.
         */
         SEAL_NODISCARD inline auto balance_correction_factors(
@@ -74,15 +75,51 @@ namespace seal
                 throw logic_error("invalid correction factor1");
             }
             ratio = multiply_uint_mod(ratio, factor2, plain_modulus);
+            if (ratio == 0 || gcd(ratio, t) != 1)
+            {
+                throw logic_error("invalid correction factor2");
+            }
             uint64_t e1 = ratio;
             uint64_t e2 = 1;
             int64_t sum = sum_abs(e1, e2);
+
+            // Uses (x, y) as (e1, e2) if the sum is smaller. Returns false if this fails only because x and y are not
+            // invertible mod p.
+            auto consider = [&](uint64_t x, uint64_t y) {
+                int64_t new_sum = sum_abs(x, y);
+                if (new_sum < sum)
+                {
+                    if (x == 0 || gcd(x, t) != 1) // which also implies gcd(y, t) != 1
+                    {
+                        return false;
+                    }
+                    sum = new_sum;
+                    e1 = x;
+                    e2 = y;
+                }
+                return true;
+            };
+
+            auto negate = [&](uint64_t x) {
+                return negate_uint_mod(x, plain_modulus);
+            };
+
+            // Considers (x, y) + k * (step_x, step_y) for k = 1, 2, ... until one is invertible or not smaller
+            auto search = [&](uint64_t x, uint64_t y, uint64_t step_x, uint64_t step_y) {
+                do
+                {
+                    x = add_uint_mod(x, step_x, plain_modulus);
+                    y = add_uint_mod(y, step_y, plain_modulus);
+                } while (!consider(x, y));
+            };
 
             // Extended Euclidean
             int64_t prev_a = static_cast<int64_t>(plain_modulus.value());
             int64_t prev_b = static_cast<int64_t>(0);
             int64_t a = static_cast<int64_t>(ratio);
             int64_t b = 1;
+            uint64_t a_mod = ratio;
+            uint64_t b_mod = 1;
 
             while (a != 0)
             {
@@ -95,25 +132,27 @@ namespace seal
                 prev_b = b;
                 b = temp;
 
-                uint64_t a_mod = barrett_reduce_64(static_cast<uint64_t>(abs(a)), plain_modulus);
+                uint64_t prev_a_mod = a_mod;
+                a_mod = barrett_reduce_64(static_cast<uint64_t>(abs(a)), plain_modulus);
                 if (a < 0)
                 {
                     a_mod = negate_uint_mod(a_mod, plain_modulus);
                 }
-                uint64_t b_mod = barrett_reduce_64(static_cast<uint64_t>(abs(b)), plain_modulus);
+                uint64_t prev_b_mod = b_mod;
+                b_mod = barrett_reduce_64(static_cast<uint64_t>(abs(b)), plain_modulus);
                 if (b < 0)
                 {
                     b_mod = negate_uint_mod(b_mod, plain_modulus);
                 }
-                if (a_mod != 0 && gcd(a_mod, t) == 1) // which also implies gcd(b_mod, t) == 1
+
+                if (!consider(a_mod, b_mod) && !consider(prev_a_mod, prev_b_mod))
                 {
-                    int64_t new_sum = sum_abs(a_mod, b_mod);
-                    if (new_sum < sum)
-                    {
-                        sum = new_sum;
-                        e1 = a_mod;
-                        e2 = b_mod;
-                    }
+                    // If p is composite, two consecutive pairs can both share a factor with p, but never the same one.
+                    // Some of their combinations are then invertible.
+                    search(a_mod, b_mod, prev_a_mod, prev_b_mod);
+                    search(a_mod, b_mod, negate(prev_a_mod), negate(prev_b_mod));
+                    search(prev_a_mod, prev_b_mod, a_mod, b_mod);
+                    search(prev_a_mod, prev_b_mod, negate(a_mod), negate(b_mod));
                 }
             }
             return make_tuple(multiply_uint_mod(e1, factor1, plain_modulus), e1, e2);

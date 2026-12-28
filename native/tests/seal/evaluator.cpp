@@ -12,6 +12,7 @@
 #include "seal/modulus.h"
 #include "seal/valcheck.h"
 #include "seal/util/ntt.h"
+#include "seal/util/numth.h"
 #include "seal/util/rlwe.h"
 #include "seal/util/rns.h"
 #include "seal/util/uintarith.h"
@@ -1819,6 +1820,84 @@ namespace sealtest
         evaluator.sub(encrypted1, encrypted2, encrypted);
         decryptor.decrypt(encrypted, plain);
         ASSERT_EQ(plain.to_string(), "Dx^1 + D");
+    }
+
+    TEST(EvaluatorTest, BGVAddCompositePlainModulus)
+    {
+        // Adds ciphertexts with the correction factors 1 and factor. Returns the sum of the absolute values of the
+        // scalars that made the correction factors equal.
+        auto add = [](const SEALContext &context, const SecretKey &secret_key, uint64_t factor) {
+            Encryptor encryptor(context, secret_key);
+            Evaluator evaluator(context);
+            Decryptor decryptor(context, secret_key);
+
+            Plaintext plain(1);
+            plain[0] = factor;
+            Ciphertext encrypted1, encrypted2;
+            encryptor.encrypt_symmetric(Plaintext("1x^1"), encrypted1);
+            encryptor.encrypt_symmetric(plain, encrypted2);
+            encrypted2.correction_factor() = factor;
+            evaluator.add_inplace(encrypted1, encrypted2);
+            decryptor.decrypt(encrypted1, plain);
+            EXPECT_EQ("1x^1 + 1", plain.to_string());
+
+            const Modulus &plain_modulus = context.first_context_data()->parms().plain_modulus();
+            const uint64_t t = plain_modulus.value();
+            uint64_t inverse = 0;
+            EXPECT_TRUE(util::try_invert_uint_mod(factor, plain_modulus, inverse));
+            const uint64_t scalar1 = encrypted1.correction_factor();
+            const uint64_t scalar2 = util::multiply_uint_mod(scalar1, inverse, plain_modulus);
+            return min(scalar1, t - scalar1) + min(scalar2, t - scalar2);
+        };
+
+        EncryptionParameters parms(scheme_type::bgv);
+        parms.set_poly_modulus_degree(64);
+        parms.set_coeff_modulus(CoeffModulus::Create(64, { 60, 60, 60 }));
+        {
+            // Compare with the smallest scalars for every correction factor
+            const uint64_t t = 930;
+            parms.set_plain_modulus(t);
+            SEALContext context(parms, false, sec_level_type::none);
+            KeyGenerator keygen(context);
+            for (uint64_t factor = 2; factor < t; factor++)
+            {
+                uint64_t inverse = 0;
+                if (!util::try_invert_uint_mod(factor, parms.plain_modulus(), inverse))
+                {
+                    continue;
+                }
+
+                uint64_t smallest = t;
+                for (uint64_t scalar1 = 1; scalar1 < t; scalar1++)
+                {
+                    if (util::are_coprime(scalar1, t))
+                    {
+                        const uint64_t scalar2 = util::multiply_uint_mod(scalar1, inverse, parms.plain_modulus());
+                        smallest = min(smallest, min(scalar1, t - scalar1) + min(scalar2, t - scalar2));
+                    }
+                }
+                ASSERT_EQ(smallest, add(context, keygen.secret_key(), factor)) << "factor " << factor;
+            }
+        }
+        {
+            // Large plain moduli, for which the smallest scalars are 3b - 5 and 5b + 3, and d - 223 and -223
+            struct Example
+            {
+                uint64_t t;
+                uint64_t factor;
+                uint64_t smallest;
+            };
+            const uint64_t b = uint64_t(1) << 26;
+            const uint64_t m = (uint64_t(1) << 52) + 1;
+            const uint64_t d = 363285833680770;
+            for (const Example &example : { Example{ 15 * m, 5 * m + b, 8 * b - 2 }, Example{ 17 * d, 8 * d + 1, d } })
+            {
+                parms.set_plain_modulus(example.t);
+                SEALContext context(parms, false, sec_level_type::none);
+                KeyGenerator keygen(context);
+                ASSERT_EQ(example.smallest, add(context, keygen.secret_key(), example.factor));
+            }
+        }
     }
 
     TEST(EvaluatorTest, BGVEncryptAddPlainDecrypt)
