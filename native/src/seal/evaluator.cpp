@@ -2068,6 +2068,12 @@ namespace seal
         }
         else if (!encrypted.is_ntt_form() && !plain.is_ntt_form())
         {
+            // In CKKS, every 64-bit value is a valid coefficient
+            if (context_.first_context_data()->parms().scheme() != scheme_type::ckks &&
+                !is_data_valid_for(plain, context_))
+            {
+                throw invalid_argument("plain is not valid for encryption parameters");
+            }
             multiply_plain_normal(encrypted, plain, std::move(pool));
         }
         else if (encrypted.is_ntt_form() && !plain.is_ntt_form())

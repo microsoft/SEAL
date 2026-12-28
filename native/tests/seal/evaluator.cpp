@@ -8714,6 +8714,41 @@ namespace sealtest
         }
     }
 
+    TEST(EvaluatorTest, MultiplyPlainRejectsOutOfRangeCoefficients)
+    {
+        for (scheme_type scheme : { scheme_type::bfv, scheme_type::bgv })
+        {
+            EncryptionParameters parms(scheme);
+            parms.set_poly_modulus_degree(64);
+            parms.set_coeff_modulus(CoeffModulus::Create(64, { 60 }));
+            parms.set_plain_modulus(257);
+            SEALContext context(parms, false, sec_level_type::none);
+            KeyGenerator keygen(context);
+            Encryptor encryptor(context, keygen.secret_key());
+            Evaluator evaluator(context);
+
+            Ciphertext encrypted, encrypted_ntt;
+            encryptor.encrypt_zero_symmetric(encrypted);
+            if (encrypted.is_ntt_form())
+            {
+                evaluator.transform_from_ntt_inplace(encrypted);
+            }
+            evaluator.transform_to_ntt(encrypted, encrypted_ntt);
+
+            // The largest valid coefficient is hexadecimal 100
+            for (Plaintext plain : { Plaintext("100"), Plaintext("100x^5"), Plaintext("100x^5 + 1x^1 + 2") })
+            {
+                Ciphertext destination;
+                ASSERT_NO_THROW(evaluator.multiply_plain(encrypted, plain, destination));
+                ASSERT_NO_THROW(evaluator.multiply_plain(encrypted_ntt, plain, destination));
+
+                plain[plain.coeff_count() - 1] = 257;
+                ASSERT_THROW(evaluator.multiply_plain(encrypted, plain, destination), invalid_argument);
+                ASSERT_THROW(evaluator.multiply_plain(encrypted_ntt, plain, destination), invalid_argument);
+            }
+        }
+    }
+
     TEST(EvaluatorTest, CKKSMultiplyPlainNegativeCoefficients)
     {
         // In coefficient form, the coefficient 2^64 - k of a CKKS plaintext represents -k
