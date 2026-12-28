@@ -8634,4 +8634,43 @@ namespace sealtest
             }
         }
     }
+
+    TEST(EvaluatorTest, CKKSMultiplyPlainNegativeCoefficients)
+    {
+        // In coefficient form, the coefficient 2^64 - k of a CKKS plaintext represents -k
+        EncryptionParameters parms(scheme_type::ckks);
+        parms.set_poly_modulus_degree(128);
+        parms.set_coeff_modulus(CoeffModulus::Create(128, { 30, 60, 40, 60 }));
+        SEALContext context(parms, true, sec_level_type::none);
+        ASSERT_TRUE(context.parameters_set());
+
+        KeyGenerator keygen(context);
+        Encryptor encryptor(context, keygen.secret_key());
+        Evaluator evaluator(context);
+
+        for (auto context_data = context.first_context_data(); context_data;
+             context_data = context_data->next_context_data())
+        {
+            Ciphertext encrypted;
+            encryptor.encrypt_zero_symmetric(context_data->parms_id(), encrypted);
+            evaluator.transform_from_ntt_inplace(encrypted);
+
+            for (Plaintext plain : { Plaintext("3"), Plaintext("3x^5"), Plaintext("7FFFFFFFFFFFFFFFx^2 + 5x^1 + 1") })
+            {
+                Ciphertext expected;
+                evaluator.multiply_plain(encrypted, plain, expected);
+                evaluator.negate_inplace(expected);
+
+                for (size_t i = 0; i < plain.coeff_count(); i++)
+                {
+                    plain[i] = 0 - plain[i];
+                }
+                Ciphertext result;
+                evaluator.multiply_plain(encrypted, plain, result);
+                ASSERT_EQ(expected.dyn_array().size(), result.dyn_array().size());
+                ASSERT_TRUE(equal(expected.data(), expected.data() + expected.dyn_array().size(), result.data()))
+                    << "level " << context_data->chain_index() << ", plaintext " << plain.to_string();
+            }
+        }
+    }
 } // namespace sealtest

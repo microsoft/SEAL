@@ -394,7 +394,7 @@ namespace seal
             // Calculate 2^64 / 2 (most negative plaintext coefficient value)
             context_data.plain_upper_half_threshold_ = uint64_t(1) << 63;
 
-            // Calculate plain_upper_half_increment = 2^64 mod coeff_modulus for CKKS plaintexts
+            // Calculate plain_upper_half_increment = -2^64 mod coeff_modulus for CKKS plaintexts
             context_data.plain_upper_half_increment_ = allocate_uint(coeff_modulus_size, pool_);
             for (size_t i = 0; i < coeff_modulus_size; i++)
             {

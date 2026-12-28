@@ -21,19 +21,23 @@ namespace sealtest
     {
         TEST(ScalingVariantTest, LiftPlain)
         {
-            for (scheme_type scheme : { scheme_type::bfv, scheme_type::bgv })
+            for (scheme_type scheme : { scheme_type::bfv, scheme_type::bgv, scheme_type::ckks })
             {
-                // Only the first level has a prime smaller than the plain modulus
+                // In BFV and BGV, only the first level has a prime smaller than the plain modulus
                 const size_t n = 64;
                 EncryptionParameters parms(scheme);
                 parms.set_poly_modulus_degree(n);
                 parms.set_coeff_modulus(CoeffModulus::Create(n, { 60, 60, 25, 60 }));
-                parms.set_plain_modulus(PlainModulus::Batching(n, 30));
+                if (scheme != scheme_type::ckks)
+                {
+                    parms.set_plain_modulus(PlainModulus::Batching(n, 30));
+                }
                 SEALContext context(parms, true, sec_level_type::none);
                 ASSERT_TRUE(context.parameters_set());
 
+                // Coefficients are modulo t, or modulo 2^64 in CKKS, where t is zero
                 const uint64_t t = parms.plain_modulus().value();
-                const uint64_t threshold = (t + 1) / 2;
+                const uint64_t threshold = t ? (t + 1) / 2 : uint64_t(1) << 63;
 
                 for (auto context_data = context.first_context_data(); context_data;
                      context_data = context_data->next_context_data())

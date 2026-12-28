@@ -359,7 +359,7 @@ namespace seal
 
             /**
             Return the threshold for the upper half of integers modulo plain_modulus.
-            This is simply (plain_modulus + 1) / 2.
+            This is simply (plain_modulus + 1) / 2. In CKKS, it is 2^63.
             */
             SEAL_NODISCARD inline std::uint64_t plain_upper_half_threshold() const noexcept
             {
@@ -367,10 +367,11 @@ namespace seal
             }
 
             /**
-            Return a pointer to the plaintext upper half increment, i.e. coeff_modulus
-            minus plain_modulus. The upper half increment is represented as an integer
-            for the full product coeff_modulus if using_fast_plain_lift is false and is
-            otherwise represented modulo each of the coeff_modulus primes in order.
+            Return a pointer to the plaintext upper half increment. In BFV and BGV, this
+            is coeff_modulus minus plain_modulus, represented as an integer for the full
+            product coeff_modulus if using_fast_plain_lift is false, and otherwise modulo
+            each of the coeff_modulus primes in order. In CKKS, this is -2^64, always
+            represented modulo each of the coeff_modulus primes in order.
             */
             SEAL_NODISCARD inline const std::uint64_t *plain_upper_half_increment() const noexcept
             {

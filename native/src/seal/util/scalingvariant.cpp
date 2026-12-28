@@ -161,7 +161,8 @@ namespace seal
         void lift_plain(
             ConstCoeffIter plain, size_t coeff_count, const SEALContext::ContextData &context_data, RNSIter destination)
         {
-            auto &coeff_modulus = context_data.parms().coeff_modulus();
+            auto &parms = context_data.parms();
+            auto &coeff_modulus = parms.coeff_modulus();
             size_t coeff_modulus_size = coeff_modulus.size();
             bool using_fast_plain_lift = context_data.qualifiers().using_fast_plain_lift;
             uint64_t plain_upper_half_threshold = context_data.plain_upper_half_threshold();
@@ -172,12 +173,14 @@ namespace seal
                 throw invalid_argument("invalid plaintext");
             }
 #endif
+            // In BFV and BGV without using_fast_plain_lift, plain_upper_half_increment is a multi-precision integer
+            bool is_increment_rns = using_fast_plain_lift || parms.scheme() == scheme_type::ckks;
+
             // The first component may overwrite plain, so it comes last
             for (size_t i = coeff_modulus_size; i--;)
             {
                 const Modulus &modulus = coeff_modulus[i];
-                // Without using_fast_plain_lift, plain_upper_half_increment is a multi-precision integer
-                uint64_t increment = using_fast_plain_lift
+                uint64_t increment = is_increment_rns
                                          ? plain_upper_half_increment[i]
                                          : modulo_uint(plain_upper_half_increment, coeff_modulus_size, modulus);
                 if (using_fast_plain_lift)

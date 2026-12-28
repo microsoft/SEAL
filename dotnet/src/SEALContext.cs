@@ -364,7 +364,7 @@ namespace Microsoft.Research.SEAL
 
             /// <summary>
             /// Return the threshold for the upper half of integers modulo PlainModulus.
-            /// This is simply(PlainModulus + 1) / 2.
+            /// This is simply(PlainModulus + 1) / 2. In CKKS, it is 2^63.
             /// </summary>
             public ulong PlainUpperHalfThreshold
             {
@@ -376,14 +376,14 @@ namespace Microsoft.Research.SEAL
             }
 
             /// <summary>
-            /// Return a copy of the plaintext upper half increment, i.e. coeffModulus
-            /// minus plainModulus.
+            /// Return a copy of the plaintext upper half increment.
             /// </summary>
             /// <remarks>
-            /// Return a copy of the plaintext upper half increment, i.e. coeffModulus
-            /// minus plainModulus. The upper half increment is represented as an integer
-            /// for the full product coeffModulus if UsingFastPlainLift is false and is
-            /// otherwise represented modulo each of the CoeffModulus primes in order.
+            /// Return a copy of the plaintext upper half increment. In BFV and BGV, this
+            /// is coeffModulus minus plainModulus, represented as an integer for the full
+            /// product coeffModulus if UsingFastPlainLift is false, and otherwise modulo
+            /// each of the CoeffModulus primes in order. In CKKS, this is -2^64, always
+            /// represented modulo each of the CoeffModulus primes in order.
             /// </remarks>
             public ulong[] PlainUpperHalfIncrement
             {
