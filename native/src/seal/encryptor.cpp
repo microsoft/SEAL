@@ -253,8 +253,6 @@ namespace seal
             size_t coeff_modulus_size = coeff_modulus.size();
             size_t coeff_count = parms.poly_modulus_degree();
             size_t plain_coeff_count = plain.coeff_count();
-            uint64_t plain_upper_half_threshold = context_data.plain_upper_half_threshold();
-            auto plain_upper_half_increment = context_data.plain_upper_half_increment();
             auto ntt_tables = iter(context_data.small_ntt_tables());
 
             // c_{0} = pk_{0}*u + p*e_{0} + M
@@ -263,40 +261,8 @@ namespace seal
             // Note that the new coefficients are automatically set to 0
             plain_copy.resize(coeff_count * coeff_modulus_size);
             RNSIter plain_iter(plain_copy.data(), coeff_count);
-            if (!context_data.qualifiers().using_fast_plain_lift)
-            {
-                // Allocate temporary space for an entire RNS polynomial
-                // Slight semantic misuse of RNSIter here, but this works well
-                SEAL_ALLOCATE_ZERO_GET_RNS_ITER(temp, coeff_modulus_size, coeff_count, pool);
+            lift_plain(plain_copy.data(), plain_coeff_count, context_data, plain_iter);
 
-                SEAL_ITERATE(iter(plain_copy.data(), temp), plain_coeff_count, [&](auto I) {
-                    add_if_ge_uint(
-                        get<0>(I), plain_upper_half_threshold, plain_upper_half_increment, coeff_modulus_size,
-                        get<1>(I));
-                });
-
-                context_data.rns_tool()->base_q()->decompose_array(temp, coeff_count, pool);
-
-                // Copy data back to plain
-                set_poly(temp, coeff_count, coeff_modulus_size, plain_copy.data());
-            }
-            else
-            {
-                // Note that in this case plain_upper_half_increment holds its value in RNS form modulo the
-                // coeff_modulus primes.
-
-                // Create a "reversed" helper iterator that iterates in the reverse order both plain RNS components and
-                // the plain_upper_half_increment values.
-                auto helper_iter = reverse_iter(plain_iter, plain_upper_half_increment);
-                advance(helper_iter, -safe_cast<ptrdiff_t>(coeff_modulus_size - 1));
-
-                SEAL_ITERATE(helper_iter, coeff_modulus_size, [&](auto I) {
-                    SEAL_ITERATE(iter(*plain_iter, get<0>(I)), plain_coeff_count, [&](auto J) {
-                        get<1>(J) =
-                            select_uint64(get<0>(J) >= plain_upper_half_threshold, get<0>(J) + get<1>(I), get<0>(J));
-                    });
-                });
-            }
             // Transform to NTT domain
             ntt_negacyclic_harvey(plain_iter, coeff_modulus_size, ntt_tables);
 

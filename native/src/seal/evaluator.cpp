@@ -2068,8 +2068,6 @@ namespace seal
         size_t coeff_count = parms.poly_modulus_degree();
         size_t coeff_modulus_size = coeff_modulus.size();
 
-        uint64_t plain_upper_half_threshold = context_data.plain_upper_half_threshold();
-        auto plain_upper_half_increment = context_data.plain_upper_half_increment();
         auto ntt_tables = iter(context_data.small_ntt_tables());
 
         size_t encrypted_size = encrypted.size();
@@ -2091,38 +2089,11 @@ namespace seal
             // Multiplying by a monomial?
             size_t mono_exponent = plain.significant_coeff_count() - 1;
 
-            if (plain[mono_exponent] >= plain_upper_half_threshold)
-            {
-                // Allocate temporary space for a single RNS coefficient
-                SEAL_ALLOCATE_GET_COEFF_ITER(temp, coeff_modulus_size, pool);
-
-                // The monomial represents a negative number, so we add plain_upper_half_increment (i.e., q-t) to it and
-                // then do an RNS multiplication.
-                if (!context_data.qualifiers().using_fast_plain_lift)
-                {
-                    // Note that in this case plain_upper_half_increment contains a multi-precision integer, so after
-                    // the addition we decompose the multi-precision integer into RNS components.
-                    add_uint(plain_upper_half_increment, coeff_modulus_size, plain[mono_exponent], temp);
-                    context_data.rns_tool()->base_q()->decompose(temp, pool);
-                }
-                else
-                {
-                    // Note that in this case plain_upper_half_increment holds its value in RNS form modulo the
-                    // coeff_modulus primes.
-                    SEAL_ITERATE(iter(temp, plain_upper_half_increment), coeff_modulus_size, [&](auto I) {
-                        get<0>(I) = plain[mono_exponent] + get<1>(I);
-                    });
-                }
-
-                negacyclic_multiply_poly_mono_coeffmod(
-                    encrypted, encrypted_size, temp, mono_exponent, coeff_modulus, encrypted, pool);
-            }
-            else
-            {
-                // The monomial represents a positive number, so no RNS multiplication is needed.
-                negacyclic_multiply_poly_mono_coeffmod(
-                    encrypted, encrypted_size, plain[mono_exponent], mono_exponent, coeff_modulus, encrypted, pool);
-            }
+            // Lift the coefficient and then do an RNS multiplication
+            SEAL_ALLOCATE_GET_COEFF_ITER(temp, coeff_modulus_size, pool);
+            lift_plain(plain.data() + mono_exponent, 1, context_data, RNSIter(temp, 1));
+            negacyclic_multiply_poly_mono_coeffmod(
+                encrypted, encrypted_size, temp, mono_exponent, coeff_modulus, encrypted, pool);
 
             // Set the scale
             if (parms.scheme() == scheme_type::ckks)
@@ -2140,33 +2111,10 @@ namespace seal
         // Generic case: any plaintext polynomial
         // Allocate temporary space for an entire RNS polynomial
         auto temp(allocate_zero_poly(coeff_count, coeff_modulus_size, pool));
-
-        if (!context_data.qualifiers().using_fast_plain_lift)
-        {
-            StrideIter<uint64_t *> temp_iter(temp.get(), coeff_modulus_size);
-
-            SEAL_ITERATE(iter(plain.data(), temp_iter), plain_coeff_count, [&](auto I) {
-                add_if_ge_uint(
-                    get<0>(I), plain_upper_half_threshold, plain_upper_half_increment, coeff_modulus_size, get<1>(I));
-            });
-
-            context_data.rns_tool()->base_q()->decompose_array(temp_iter, coeff_count, pool);
-        }
-        else
-        {
-            // Note that in this case plain_upper_half_increment holds its value in RNS form modulo the coeff_modulus
-            // primes.
-            RNSIter temp_iter(temp.get(), coeff_count);
-            SEAL_ITERATE(iter(temp_iter, plain_upper_half_increment), coeff_modulus_size, [&](auto I) {
-                SEAL_ITERATE(iter(get<0>(I), plain.data()), plain_coeff_count, [&](auto J) {
-                    get<0>(J) =
-                        select_uint64(get<1>(J) >= plain_upper_half_threshold, get<1>(J) + get<1>(I), get<1>(J));
-                });
-            });
-        }
+        RNSIter temp_iter(temp.get(), coeff_count);
+        lift_plain(plain.data(), plain_coeff_count, context_data, temp_iter);
 
         // Need to multiply each component in encrypted with temp; first step is to transform to NTT form
-        RNSIter temp_iter(temp.get(), coeff_count);
         ntt_negacyclic_harvey(temp_iter, coeff_modulus_size, ntt_tables);
 
         SEAL_ITERATE(iter(encrypted), encrypted_size, [&](auto I) {
@@ -2300,9 +2248,6 @@ namespace seal
         size_t coeff_modulus_size = coeff_modulus.size();
         size_t plain_coeff_count = plain.coeff_count();
 
-        uint64_t plain_upper_half_threshold = context_data.plain_upper_half_threshold();
-        auto plain_upper_half_increment = context_data.plain_upper_half_increment();
-
         auto ntt_tables = iter(context_data.small_ntt_tables());
 
         // Size check
@@ -2315,40 +2260,7 @@ namespace seal
         // Note that the new coefficients are automatically set to 0
         plain.resize(coeff_count * coeff_modulus_size);
         RNSIter plain_iter(plain.data(), coeff_count);
-
-        if (!context_data.qualifiers().using_fast_plain_lift)
-        {
-            // Allocate temporary space for an entire RNS polynomial
-            // Slight semantic misuse of RNSIter here, but this works well
-            SEAL_ALLOCATE_ZERO_GET_RNS_ITER(temp, coeff_modulus_size, coeff_count, pool);
-
-            SEAL_ITERATE(iter(plain.data(), temp), plain_coeff_count, [&](auto I) {
-                add_if_ge_uint(
-                    get<0>(I), plain_upper_half_threshold, plain_upper_half_increment, coeff_modulus_size, get<1>(I));
-            });
-
-            context_data.rns_tool()->base_q()->decompose_array(temp, coeff_count, pool);
-
-            // Copy data back to plain
-            set_poly(temp, coeff_count, coeff_modulus_size, plain.data());
-        }
-        else
-        {
-            // Note that in this case plain_upper_half_increment holds its value in RNS form modulo the coeff_modulus
-            // primes.
-
-            // Create a "reversed" helper iterator that iterates in the reverse order both plain RNS components and
-            // the plain_upper_half_increment values.
-            auto helper_iter = reverse_iter(plain_iter, plain_upper_half_increment);
-            advance(helper_iter, -safe_cast<ptrdiff_t>(coeff_modulus_size - 1));
-
-            SEAL_ITERATE(helper_iter, coeff_modulus_size, [&](auto I) {
-                SEAL_ITERATE(iter(*plain_iter, get<0>(I)), plain_coeff_count, [&](auto J) {
-                    get<1>(J) =
-                        select_uint64(get<0>(J) >= plain_upper_half_threshold, get<0>(J) + get<1>(I), get<0>(J));
-                });
-            });
-        }
+        lift_plain(plain.data(), plain_coeff_count, context_data, plain_iter);
 
         // Transform to NTT domain
         ntt_negacyclic_harvey(plain_iter, coeff_modulus_size, ntt_tables);

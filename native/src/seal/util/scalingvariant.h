@@ -24,5 +24,14 @@ namespace seal
 
         void multiply_sub_plain_with_scaling_variant(
             const Plaintext &plain, const SEALContext::ContextData &context_data, RNSIter destination);
+
+        /**
+        Writes coeff_count plaintext coefficients to destination, reduced modulo each prime in the coefficient modulus.
+        Coefficients that are at least plain_upper_half_threshold represent negative numbers. The destination can begin
+        at the plaintext coefficients themselves.
+        */
+        void lift_plain(
+            ConstCoeffIter plain, std::size_t coeff_count, const SEALContext::ContextData &context_data,
+            RNSIter destination);
     } // namespace util
 } // namespace seal

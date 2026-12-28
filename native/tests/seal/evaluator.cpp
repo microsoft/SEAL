@@ -8500,8 +8500,8 @@ namespace sealtest
 
     TEST(EvaluatorTest, PlainOperationsWithLargePlainModulus)
     {
-        // With a plain modulus larger than a coefficient modulus prime, lifting a plaintext coefficient to the
-        // coefficient modulus adds a multi-precision integer, in BGV encryption and in plaintext operations
+        // With a plain modulus larger than a coefficient modulus prime, BGV encryption and plaintext operations reduce
+        // the plaintext coefficients modulo each prime
         for (scheme_type scheme : { scheme_type::bfv, scheme_type::bgv })
         {
             const size_t n = 128;

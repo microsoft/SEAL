@@ -157,5 +157,46 @@ namespace seal
                     });
             });
         }
+
+        void lift_plain(
+            ConstCoeffIter plain, size_t coeff_count, const SEALContext::ContextData &context_data, RNSIter destination)
+        {
+            auto &coeff_modulus = context_data.parms().coeff_modulus();
+            size_t coeff_modulus_size = coeff_modulus.size();
+            bool using_fast_plain_lift = context_data.qualifiers().using_fast_plain_lift;
+            uint64_t plain_upper_half_threshold = context_data.plain_upper_half_threshold();
+            auto plain_upper_half_increment = context_data.plain_upper_half_increment();
+#ifdef SEAL_DEBUG
+            if (coeff_count > destination.poly_modulus_degree())
+            {
+                throw invalid_argument("invalid plaintext");
+            }
+#endif
+            // The first component may overwrite plain, so it comes last
+            for (size_t i = coeff_modulus_size; i--;)
+            {
+                const Modulus &modulus = coeff_modulus[i];
+                // Without using_fast_plain_lift, plain_upper_half_increment is a multi-precision integer
+                uint64_t increment = using_fast_plain_lift
+                                         ? plain_upper_half_increment[i]
+                                         : modulo_uint(plain_upper_half_increment, coeff_modulus_size, modulus);
+                if (using_fast_plain_lift)
+                {
+                    // The coefficients are smaller than modulus, so no reduction is needed
+                    SEAL_ITERATE(iter(plain, destination[i]), coeff_count, [&](auto J) {
+                        get<1>(J) =
+                            select_uint64(get<0>(J) >= plain_upper_half_threshold, get<0>(J) + increment, get<0>(J));
+                    });
+                }
+                else
+                {
+                    SEAL_ITERATE(iter(plain, destination[i]), coeff_count, [&](auto J) {
+                        uint64_t value = barrett_reduce_64(get<0>(J), modulus);
+                        get<1>(J) = select_uint64(
+                            get<0>(J) >= plain_upper_half_threshold, add_uint_mod(value, increment, modulus), value);
+                    });
+                }
+            }
+        }
     } // namespace util
 } // namespace seal
